@@ -1,0 +1,19 @@
+[project]
+name = "mem-os"
+version = "0.1.0"
+description = "Persistent project memory for continuing work across AI coding assistants"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+memos = "memos.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["memos*"]
