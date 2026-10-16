@@ -8,7 +8,7 @@ import os
 from mcp.server.mcpserver import MCPServer
 
 from memos.handoff.builder import build_handoff as _build_handoff
-from memos.security.secrets import redact
+from memos.security.secrets import scan
 from memos.storage.db import Store
 
 mcp = MCPServer(
@@ -35,6 +35,13 @@ def _fmt(rows) -> str:
     return "\n".join(f"[#{r['id']}] ({r['type']}, {r['status']}) {r['content']}" for r in rows)
 
 
+BLOCKED_MSG = "Not saved: the text contains a private key. Remove it and save again without the key."
+
+
+def _note(found: list[str]) -> str:
+    return f" Secrets redacted: {', '.join(found)}." if found else ""
+
+
 @mcp.tool()
 def save_memory(type: str, content: str, source: str = "assistant",
                 confidence: str = "confirmed", supersedes: int | None = None) -> str:
@@ -44,24 +51,30 @@ def save_memory(type: str, content: str, source: str = "assistant",
     confidence: confirmed | likely | needs_review
     supersedes: id of an older memory this one replaces (it is kept as history)
     """
-    clean, found = redact(content)
-    mem_id = store().add_memory(type, clean, source, confidence, supersedes)
-    note = f" Secrets redacted: {', '.join(found)}." if found else ""
-    return f"Saved memory #{mem_id}.{note}"
+    res = scan(content)
+    if res.blocked:
+        return BLOCKED_MSG
+    mem_id = store().add_memory(type, res.clean, source, confidence, supersedes)
+    return f"Saved memory #{mem_id}.{_note(res.found)}"
 
 
 @mcp.tool()
 def add_task(content: str, source: str = "assistant") -> str:
     """Add a pending task for this project."""
-    clean, _ = redact(content)
-    return f"Added task #{store().add_memory('task', clean, source)}."
+    res = scan(content)
+    if res.blocked:
+        return BLOCKED_MSG
+    return f"Added task #{store().add_memory('task', res.clean, source)}.{_note(res.found)}"
 
 
 @mcp.tool()
 def update_task(id: int, status: str = "done", content: str | None = None) -> str:
     """Update a task: status is active or done; content optionally rewrites it."""
-    store().update_memory(id, redact(content)[0] if content else None, status)
-    return f"Task #{id} updated."
+    res = scan(content) if content else None
+    if res and res.blocked:
+        return BLOCKED_MSG
+    store().update_memory(id, res.clean if res else None, status)
+    return f"Task #{id} updated.{_note(res.found) if res else ''}"
 
 
 @mcp.tool()

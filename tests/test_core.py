@@ -15,7 +15,7 @@ def test_supersede_keeps_history(tmp_path):
 def test_redact_common_secrets():
     text, found = redact("OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwx and AKIAABCDEFGHIJKLMNOP")
     assert "sk-proj" not in text and "AKIA" not in text
-    assert "env_secret" in found and "aws_access_key" in found
+    assert "openai_key" in found and "aws_access_key" in found
 
 
 def test_handoff_excludes_superseded_and_includes_tasks(tmp_path):
