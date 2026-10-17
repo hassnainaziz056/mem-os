@@ -14,8 +14,11 @@ Add a row whenever something costs you more than an hour. This becomes the repor
 | 6 | 2026-10-16 | Evaluation | Risk of overfitting to our own test set | A perfect score on a test set written alongside the filter is not trustworthy | Tested 10 unseen lines and found placeholders like `${API_KEY}` were redacted; fixed and added a permanent test. Still to do: a blind test set written by a teammate | Hasnain |
 | 7 | 2026-10-16 | Integration | Sharing one memory between two different assistants | Not certain Claude Code and Cursor could use the same memory store | Both use the same MCP config pointing at one per-project SQLite file; real-app test passed (Cursor read a decision and task saved by Claude Code) | Hasnain |
 | 8 | 2026-10-16 | Teamwork | One member working ahead of the others | Later features depend on parts owned by teammates | Every module starts with a working placeholder (e.g. keyword search until embeddings land), so no one is blocked | All |
+| 9 | 2026-10-17 | Architecture | Two front doors, one set of rules | The REST API needed the same validation, secret filter and duplicate checks as the MCP tools; copying them would create two versions to keep in sync | Moved the rules into one shared `memos/service.py`; MCP and REST are thin wrappers. All 27 existing tests passed unchanged after the move | Hasnain |
+| 10 | 2026-10-17 | Security | A local API with no login | Anyone who can reach the port could read or change project memory | `memos api` is fixed to 127.0.0.1 and CORS only allows localhost pages; verified the LAN address cannot connect | Hasnain |
 
 ## Open issues
 - [ ] Secret filter score is optimistic: a teammate should write about 20 secrets and clean lines without seeing the filter code, and we report that score too.
 - [ ] Cursor may not call MEM-OS tools reliably in long sessions; addressed on Day 7 with `.cursor/rules`.
 - [ ] Hammad and Ali need GitHub collaborator access and the setup steps.
+- [ ] Assistants save memories with source `assistant` instead of their own name (seen in the Day 1 data); Day 7 rules must tell them to pass `source` (e.g. `claude-code`, `cursor`) so evaluation can tell who wrote what.

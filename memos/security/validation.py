@@ -17,6 +17,14 @@ class ValidationError(ValueError):
     pass
 
 
+class NotFoundError(ValidationError):
+    """The memory or task the call refers to does not exist."""
+
+
+class BlockedError(ValidationError):
+    """The content contains something that must never be stored (a private key)."""
+
+
 def normalise(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
@@ -67,7 +75,7 @@ def find_duplicate(store: Store, type: str, content: str):
 def get_active(store: Store, id: int, what: str = "Memory"):
     row = store.get_memory(id)
     if row is None:
-        raise ValidationError(f"{what} #{id} does not exist.")
+        raise NotFoundError(f"{what} #{id} does not exist.")
     if row["status"] != "active":
         raise ValidationError(f"{what} #{id} is {row['status']}, not active.")
     return row
@@ -85,7 +93,7 @@ def check_supersede(store: Store, old_id: int, new_type: str, new_id: int | None
 def check_task_update(store: Store, id: int, status: str):
     row = store.get_memory(id)
     if row is None or row["type"] != "task":
-        raise ValidationError(f"Task #{id} does not exist.")
+        raise NotFoundError(f"Task #{id} does not exist.")
     if status not in TASK_STATUSES:
         raise ValidationError(f"Unknown task status '{status}'. Use 'active' or 'done'.")
     return row

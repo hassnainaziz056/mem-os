@@ -40,7 +40,9 @@ class Store:
         self.repo = Path(repo_path).resolve()
         db_dir = self.repo / ".memos"
         db_dir.mkdir(exist_ok=True)
-        self.conn = sqlite3.connect(db_dir / "memos.db")
+        # check_same_thread=False: the REST API serves requests from worker threads.
+        # Safe because Python's sqlite3 is built in serialized mode (sqlite3.threadsafety == 3).
+        self.conn = sqlite3.connect(db_dir / "memos.db", check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
 

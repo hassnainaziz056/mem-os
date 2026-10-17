@@ -1,4 +1,4 @@
-"""Command line: `memos init`, `memos handoff`, `memos serve`."""
+"""Command line: `memos init`, `memos handoff`, `memos serve`, `memos api`."""
 import argparse
 from pathlib import Path
 
@@ -15,6 +15,8 @@ def main() -> None:
     h.add_argument("--task", help="current task, to focus the brief")
     h.add_argument("--out", help="write Markdown to this file (e.g. for ChatGPT)")
     sub.add_parser("serve", help="run the MCP server over stdio")
+    a = sub.add_parser("api", help="run the REST API for the dashboard (local only, http://127.0.0.1:PORT)")
+    a.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
     if args.cmd == "serve":
@@ -22,6 +24,14 @@ def main() -> None:
         os.environ.setdefault("MEMOS_REPO", str(Path(args.repo).resolve()))
         from memos.mcp.server import main as serve
         serve()
+        return
+
+    if args.cmd == "api":
+        import uvicorn
+        from memos.api.app import create_app
+        # Fixed to loopback: the API has no login and must not be reachable from the network.
+        print(f"MEM-OS API for {Path(args.repo).resolve()} on http://127.0.0.1:{args.port}  (docs: /docs)")
+        uvicorn.run(create_app(args.repo), host="127.0.0.1", port=args.port, log_level="warning")
         return
 
     store = Store(args.repo)

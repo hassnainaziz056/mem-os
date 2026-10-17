@@ -39,12 +39,22 @@ Add to `<your-project>/.cursor/mcp.json`:
 }
 ```
 
+## REST API (for the dashboard)
+```bash
+memos --repo C:\path	o\your-project api --port 8765
+```
+Open http://127.0.0.1:8765/docs for interactive docs of every endpoint.
+It only listens on 127.0.0.1 because it has no login; never expose it to a network.
+The REST API and the MCP tools use the same rules (`memos/service.py`) and the same database.
+
 ## Code layout
 | Folder              | What                                   | Owner   | Status |
 |---------------------|----------------------------------------|---------|--------|
 | `memos/storage/`    | SQLite memories + events, supersede    | Hammad  | v0.1 working |
 | `memos/retrieval/`  | embeddings + vector search             | Hammad  | todo (keyword search for now) |
-| `memos/mcp/`        | MCP tools for assistants               | Hasnain | v0.1 working |
+| `memos/service.py`  | shared rules for MCP + REST            | Hasnain | working |
+| `memos/mcp/`        | MCP tools for assistants               | Hasnain | 9 tools |
+| `memos/api/`        | REST API for the dashboard             | Hasnain | working |
 | `memos/security/`   | secret filter                          | Hasnain | v0.1 regex |
 | `memos/handoff/`    | Handoff Builder                        | Hasnain | v0.1 working |
 | `memos/observer/`   | Git/file watcher → events              | Ali     | todo |
