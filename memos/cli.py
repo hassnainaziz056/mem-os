@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from memos.handoff.builder import build_handoff
+from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report
 from memos.storage.db import Store
 
 
@@ -14,6 +14,7 @@ def main() -> None:
     h = sub.add_parser("handoff", help="print or export the handoff brief")
     h.add_argument("--task", help="current task, to focus the brief")
     h.add_argument("--out", help="write Markdown to this file (e.g. for ChatGPT)")
+    h.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS, help="size budget for the brief")
     sub.add_parser("serve", help="run the MCP server over stdio")
     a = sub.add_parser("api", help="run the REST API for the dashboard (local only, http://127.0.0.1:PORT)")
     a.add_argument("--port", type=int, default=8765)
@@ -42,12 +43,13 @@ def main() -> None:
             gitignore.write_text(existing + ("\n" if existing and not existing.endswith("\n") else "") + ".memos/\n")
         print(f"MEM-OS initialised in {store.repo / '.memos'}")
     elif args.cmd == "handoff":
-        text = build_handoff(store, args.task)
+        r = build_handoff_report(store, args.task, args.max_tokens)
         if args.out:
-            Path(args.out).write_text(text, encoding="utf-8")
-            print(f"Handoff written to {args.out}")
+            Path(args.out).write_text(r.markdown, encoding="utf-8")
+            print(f"Handoff written to {args.out} ({r.chars} chars, ~{r.est_tokens} tokens, "
+                  f"{r.included} of {r.candidates} memories)")
         else:
-            print(text)
+            print(r.markdown)
 
 
 if __name__ == "__main__":

@@ -71,6 +71,17 @@ Same rules as the MCP tools (both call `memos/service.py`). Errors are JSON `{"e
 
 Status codes: 400 bad input, 404 not found, 422 blocked (private key). Localhost only, no login.
 
+## Handoff Builder (`memos/handoff/builder.py`)
+Pipeline: select active memories, rank by relevance to the task, fit a token budget by priority, render Markdown with size stats.
+- Budget: `max_tokens` (default 1500), estimated as characters / 4. Exposed in MCP `build_handoff(task, max_tokens)`, REST `GET /api/handoff?task=&max_tokens=` (returns `markdown, chars, est_tokens, included, candidates`) and `memos handoff --max-tokens`.
+- Priority when space runs out: 1 pending tasks, 2 errors / failed attempts, 3 decisions, 4 newest 3 state notes, 5 requirements, 6 grouped events, 7 needs_review (own section, marked unconfirmed). With a task given, unrelated errors, decisions and requirements, and older state notes, go last.
+- Never included: superseded, rejected, done.
+- Same input always gives the same brief (needed for fair evaluation).
+
+## Retrieval contract (`memos/retrieval/rank`, owner: Hammad)
+`rank(query: str, rows: list) -> list[float]`: one score per row, same order, 0.0 = unrelated, up to 1.0, deterministic.
+The Handoff Builder only calls this function, so switching from keywords to embeddings means replacing its body and nothing else.
+
 ## Owners
 - Storage, supersede/confidence logic, retrieval: **Hammad**
 - MCP/API tools, secret filter, Handoff Builder, integrations: **Hasnain**

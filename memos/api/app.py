@@ -8,6 +8,7 @@ Errors are JSON {"error": "..."}:
     404  memory or task does not exist
     422  blocked: the text contains a private key
 """
+from dataclasses import asdict
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -17,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from memos import service
-from memos.handoff.builder import build_handoff
+from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report
 from memos.security import validation as v
 from memos.storage.db import Store
 
@@ -141,7 +142,8 @@ def create_app(repo: str | Path) -> FastAPI:
         return [_row(e) for e in store.recent_events(limit)]
 
     @app.get("/api/handoff")
-    def handoff(task: str | None = None):
-        return {"task": task, "markdown": build_handoff(store, task)}
+    def handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS):
+        """The brief plus its size stats (chars, est_tokens, included / candidates memories)."""
+        return asdict(build_handoff_report(store, task, max(200, max_tokens)))
 
     return app

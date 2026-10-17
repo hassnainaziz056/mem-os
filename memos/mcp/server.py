@@ -10,6 +10,7 @@ import os
 from mcp.server.mcpserver import MCPServer
 
 from memos import service
+from memos.handoff.builder import DEFAULT_MAX_TOKENS
 from memos.handoff.builder import build_handoff as _build_handoff
 from memos.security import validation as v
 from memos.storage.db import Store
@@ -145,9 +146,13 @@ def recent_events(limit: int = 20) -> str:
 
 
 @mcp.tool()
-def build_handoff(task: str | None = None) -> str:
-    """Build a compact handoff brief so another assistant can continue the work."""
-    return _build_handoff(store(), task)
+def build_handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS) -> str:
+    """Build a compact handoff brief so another assistant can continue the work.
+
+    task: what you are about to work on; memories related to it are put first.
+    max_tokens: size budget for the brief (default 1500).
+    """
+    return _build_handoff(store(), task, max(200, max_tokens))
 
 
 def main() -> None:
