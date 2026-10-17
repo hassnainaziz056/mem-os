@@ -1,4 +1,4 @@
-"""Command line: `memos init`, `memos handoff`, `memos serve`."""
+"""Command line: `memos init`, `memos handoff`, `memos serve`, `memos watch`, `memos timeline`."""
 import argparse
 from pathlib import Path
 
@@ -18,7 +18,13 @@ def main() -> None:
     w = sub.add_parser("watch", help="record Git/file events until Ctrl+C")
     w.add_argument("--interval", type=float, default=1.0, help="seconds between checks (default 1)")
     w.add_argument("--debounce", type=float, default=1.0, help="seconds a file must be quiet (default 1)")
+    t = sub.add_parser("timeline", help="show recent Git/file events, newest first")
+    t.add_argument("--path", help="only events for this file, or for files under this folder")
+    t.add_argument("--branch", help="only events on this branch")
+    t.add_argument("--limit", type=int, default=20, help="maximum number of events (default 20)")
     args = parser.parse_args()
+    if args.cmd == "timeline" and args.limit < 1:
+        parser.error("--limit must be a positive number")
 
     if args.cmd == "watch":
         from memos.observer.watcher import run
@@ -46,6 +52,9 @@ def main() -> None:
             print(f"Handoff written to {args.out}")
         else:
             print(text)
+    elif args.cmd == "timeline":
+        from memos.timeline.query import format_timeline, timeline
+        print(format_timeline(timeline(store, args.path, args.branch, args.limit)))
 
 
 if __name__ == "__main__":
