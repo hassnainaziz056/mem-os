@@ -124,8 +124,9 @@ def _event_items(store: Store) -> list[_Item]:
     return items
 
 
-def build_handoff_report(store: Store, task: str | None = None,
-                         max_tokens: int = DEFAULT_MAX_TOKENS) -> HandoffResult:
+def build_handoff_report(store: Store, task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS,
+                         more_hint: str = "Call search_memory for the rest.") -> HandoffResult:
+    """more_hint: what to tell the reader when memories were left out (tool users can search)."""
     task = (task or "").strip() or None
     header = f"# MEM-OS handoff: {store.repo.name}\n"
     if task:
@@ -159,7 +160,7 @@ def build_handoff_report(store: Store, task: str | None = None,
         parts.append("\nNo project memory yet. Save decisions, tasks and failed attempts as you work.\n")
 
     body = "".join(parts)
-    more = " Call search_memory for the rest." if included < candidates else ""
+    more = f" {more_hint}" if included < candidates else ""
     footer = f"\n_{included} of {candidates} memories shown, ~{estimate_tokens(body)} tokens.{more}_\n"
     markdown = body + footer
     return HandoffResult(markdown, len(markdown), estimate_tokens(markdown), max_tokens,

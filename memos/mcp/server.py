@@ -7,7 +7,7 @@ memos/service.py; this file only turns results into text for assistants.
 import functools
 import os
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 
 from memos import service
 from memos.handoff.builder import DEFAULT_MAX_TOKENS
@@ -46,6 +46,23 @@ def _note(found: list[str]) -> str:
     return f" Secrets redacted: {', '.join(found)}." if found else ""
 
 
+def resolve_source(given: str | None, ctx: Context | None = None) -> str:
+    """Who is saving: an explicit source, else the config label (MEMOS_SOURCE), else the MCP client's name."""
+    if given and given.strip() and given.strip().lower() != "assistant":
+        return given.strip()
+    if os.environ.get("MEMOS_SOURCE"):
+        return os.environ["MEMOS_SOURCE"]
+    try:
+        name = ctx.session.client_params.client_info.name.lower()
+    except AttributeError:  # no context (direct call) or the client sent no name
+        return "assistant"
+    if "cursor" in name:
+        return "cursor"
+    if "claude" in name and "code" in name:
+        return "claude-code"
+    return name[:50] or "assistant"
+
+
 def _friendly(fn):
     """Turn rule failures into a message the calling assistant can act on."""
     @functools.wraps(fn)
@@ -63,15 +80,16 @@ def _friendly(fn):
 
 @mcp.tool()
 @_friendly
-def save_memory(type: str, content: str, source: str = "assistant",
-                confidence: str = "confirmed", supersedes: int | None = None) -> str:
+def save_memory(type: str, content: str, source: str = "", confidence: str = "confirmed",
+                supersedes: int | None = None, ctx: Context | None = None) -> str:
     """Save a project memory.
 
     type: decision | requirement | error | state_note (use add_task for tasks)
     confidence: confirmed | likely | needs_review
     supersedes: id of an older memory this one replaces (it is kept as history)
+    source: leave empty; MEM-OS records which assistant saved it
     """
-    r = service.save_memory(store(), type, content, source, confidence, supersedes)
+    r = service.save_memory(store(), type, content, resolve_source(source, ctx), confidence, supersedes)
     if r.duplicate:
         return f"Already saved as memory #{r.id}; nothing new was stored."
     replaced = f" Memory #{r.superseded} is now superseded." if r.superseded is not None else ""
@@ -80,9 +98,9 @@ def save_memory(type: str, content: str, source: str = "assistant",
 
 @mcp.tool()
 @_friendly
-def add_task(content: str, source: str = "assistant") -> str:
-    """Add a pending task for this project."""
-    r = service.add_task(store(), content, source)
+def add_task(content: str, source: str = "", ctx: Context | None = None) -> str:
+    """Add a pending task for this project. source: leave empty; MEM-OS records which assistant saved it."""
+    r = service.add_task(store(), content, resolve_source(source, ctx))
     if r.duplicate:
         return f"Already saved as task #{r.id}; nothing new was stored."
     return f"Added task #{r.id}.{_note(r.redacted)}"

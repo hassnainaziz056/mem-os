@@ -32,7 +32,7 @@ def test_save_memory_ok():
     ({"type": "decision", "content": "Use JWT", "confidence": "maybe"}, "Unknown confidence"),
     ({"type": "decision", "content": "  "}, "empty or too short"),
     ({"type": "decision", "content": "x" * 2001}, "limit is 2000"),
-    ({"type": "decision", "content": "Use JWT", "source": ""}, "Source is empty"),
+    ({"type": "decision", "content": "Use JWT", "source": "x" * 51}, "longer than 50"),
     ({"type": "decision", "content": "Use JWT", "supersedes": 99}, "does not exist"),
 ])
 def test_save_memory_rejects_bad_input(kwargs, message):

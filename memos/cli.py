@@ -2,7 +2,8 @@
 import argparse
 from pathlib import Path
 
-from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report
+from memos import integrations
+from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report, estimate_tokens
 from memos.storage.db import Store
 
 
@@ -10,11 +11,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="memos")
     parser.add_argument("--repo", default=".", help="project repository (default: current folder)")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("init", help="create .memos/ database for the repo")
+    i = sub.add_parser("init", help="create .memos/ and the Claude Code / Cursor rules and MCP configs")
+    i.add_argument("--no-assistant-files", action="store_true", help="only create the database")
     h = sub.add_parser("handoff", help="print or export the handoff brief")
     h.add_argument("--task", help="current task, to focus the brief")
     h.add_argument("--out", help="write Markdown to this file (e.g. for ChatGPT)")
     h.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS, help="size budget for the brief")
+    h.add_argument("--for", dest="for_", choices=["assistant", "chatgpt"], default="assistant",
+                   help="chatgpt: add instructions for assistants that cannot call MEM-OS tools")
     sub.add_parser("serve", help="run the MCP server over stdio")
     a = sub.add_parser("api", help="run the REST API for the dashboard (local only, http://127.0.0.1:PORT)")
     a.add_argument("--port", type=int, default=8765)
@@ -39,17 +43,29 @@ def main() -> None:
     if args.cmd == "init":
         gitignore = store.repo / ".gitignore"
         existing = gitignore.read_text() if gitignore.exists() else ""
-        if ".memos/" not in existing:
-            gitignore.write_text(existing + ("\n" if existing and not existing.endswith("\n") else "") + ".memos/\n")
+        # the database, and MCP configs that hold this machine's absolute paths, stay out of git
+        missing = [p for p in (".memos/", ".mcp.json", ".cursor/mcp.json") if p not in existing.splitlines()]
+        if missing:
+            sep = "\n" if existing and not existing.endswith("\n") else ""
+            gitignore.write_text(existing + sep + "\n".join(missing) + "\n")
         print(f"MEM-OS initialised in {store.repo / '.memos'}")
+        if not args.no_assistant_files:
+            for path, changed in integrations.install(store.repo).items():
+                print(f"  {'wrote    ' if changed else 'unchanged'} {path}")
+            print("Open the project in Claude Code or Cursor and approve the `mem-os` MCP server.")
     elif args.cmd == "handoff":
-        r = build_handoff_report(store, args.task, args.max_tokens)
-        if args.out:
-            Path(args.out).write_text(r.markdown, encoding="utf-8")
-            print(f"Handoff written to {args.out} ({r.chars} chars, ~{r.est_tokens} tokens, "
-                  f"{r.included} of {r.candidates} memories)")
+        if args.for_ == "chatgpt":
+            text = integrations.chatgpt_export(store, args.task, args.max_tokens)
+            stats = f"~{estimate_tokens(text)} tokens, paste it into ChatGPT"
         else:
-            print(r.markdown)
+            r = build_handoff_report(store, args.task, args.max_tokens)
+            text = r.markdown
+            stats = f"~{r.est_tokens} tokens, {r.included} of {r.candidates} memories"
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8")
+            print(f"Handoff written to {args.out} ({len(text)} chars, {stats})")
+        else:
+            print(text)
 
 
 if __name__ == "__main__":

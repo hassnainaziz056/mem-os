@@ -82,6 +82,13 @@ Pipeline: select active memories, rank by relevance to the task, fit a token bud
 `rank(query: str, rows: list) -> list[float]`: one score per row, same order, 0.0 = unrelated, up to 1.0, deterministic.
 The Handoff Builder only calls this function, so switching from keywords to embeddings means replacing its body and nothing else.
 
+## Assistant integration (`memos/integrations.py`, `memos init`)
+- One rules text, written to `CLAUDE.md` (inside `<!-- MEM-OS:BEGIN -->` / `<!-- MEM-OS:END -->`) and `.cursor/rules/mem-os.mdc` (`alwaysApply: true`).
+- Routine taught: `build_handoff` at session start; save decisions, failed attempts (`error`) and requirements as they happen; before stopping, tasks plus one `state_note`; guesses as `needs_review`; no secrets, code or logs.
+- MCP configs: `.mcp.json` (env `MEMOS_SOURCE=claude-code`) and `.cursor/mcp.json` (`MEMOS_SOURCE=cursor`), git-ignored because they hold machine paths.
+- Source of a memory: explicit `source` (unless empty or `assistant`), else `MEMOS_SOURCE`, else the MCP client's reported name (`cursor*` -> `cursor`, `claude*code*` -> `claude-code`), else `assistant`.
+- ChatGPT: `memos handoff --for chatgpt` adds instructions (follow decisions, end replies with "MEM-OS updates") and tells it to ask the developer, not call `search_memory`. Importing those updates automatically is future work.
+
 ## Owners
 - Storage, supersede/confidence logic, retrieval: **Hammad**
 - MCP/API tools, secret filter, Handoff Builder, integrations: **Hasnain**

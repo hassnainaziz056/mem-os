@@ -18,9 +18,12 @@ Add a row whenever something costs you more than an hour. This becomes the repor
 | 10 | 2026-10-17 | Security | A local API with no login | Anyone who can reach the port could read or change project memory | `memos api` is fixed to 127.0.0.1 and CORS only allows localhost pages; verified the LAN address cannot connect | Hasnain |
 | 11 | 2026-10-17 | Handoff | Handoff grew with the project and ignored the task | v1 listed every memory (up to 5,155 tokens on a 200-memory project) and, when its keyword filter matched nothing, fell back to including everything | v2 ranks by relevance and fills a 1,500-token budget by priority; benchmark: 45 to 72% smaller, on-topic decisions 12-28% to 86-100%, 0 stale memories (`docs/benchmarks.md`) | Hasnain |
 | 12 | 2026-10-17 | Teamwork | Handoff needs semantic search that is not built yet | Waiting for embeddings would block Day 6 | Defined a one-function contract, `rank(query, rows)`, with a keyword version now; embeddings replace only that function. Keyword limits are documented ("script" matched an unrelated deploy decision) | Hasnain, Hammad |
+| 13 | 2026-10-17 | Integration | Assistants did not say who they were | Day 1 memories were all saved as `assistant`, so evaluation could not tell Claude Code's work from Cursor's | Two automatic layers instead of trusting the assistant: each MCP config sets `MEMOS_SOURCE`, and otherwise the server reads the client name from the MCP handshake (prototyped first: Cursor-style client reported as `cursor`) | Hasnain |
+| 14 | 2026-10-17 | Integration | ChatGPT brief told ChatGPT to call a tool | The handoff footer said "call search_memory", which ChatGPT cannot do; found by a failing test | Footer hint is now a parameter; the ChatGPT export says "ask me" instead, and a test checks `search_memory` never appears in it | Hasnain |
 
 ## Open issues
 - [ ] Secret filter score is optimistic: a teammate should write about 20 secrets and clean lines without seeing the filter code, and we report that score too.
 - [ ] Cursor may not call MEM-OS tools reliably in long sessions; addressed on Day 7 with `.cursor/rules`.
 - [ ] Hammad and Ali need GitHub collaborator access and the setup steps.
-- [ ] Assistants save memories with source `assistant` instead of their own name (seen in the Day 1 data); Day 7 rules must tell them to pass `source` (e.g. `claude-code`, `cursor`) so evaluation can tell who wrote what.
+- [x] Assistants saved memories as `assistant` instead of their own name: fixed on Day 7 (challenge 13).
+- [ ] Real-app check that Cursor calls `build_handoff` on its own with only the rules (README, "Day 7 check").
