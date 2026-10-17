@@ -84,12 +84,24 @@ class Store:
     def get_memory(self, id: int) -> sqlite3.Row | None:
         return self.conn.execute("SELECT * FROM memories WHERE id=?", (id,)).fetchone()
 
-    def list_memories(self, type: str | None = None, status: str | None = "active") -> list[sqlite3.Row]:
+    def set_confidence(self, id: int, confidence: str) -> None:
+        # Minimal version added by Hasnain for the review tools (Day 4); Hammad owns the review rules.
+        if confidence not in CONFIDENCE:
+            raise ValueError(f"confidence must be one of {sorted(CONFIDENCE)}")
+        self.conn.execute(
+            "UPDATE memories SET confidence=?, updated_at=? WHERE id=?", (confidence, _now(), id)
+        )
+        self.conn.commit()
+
+    def list_memories(self, type: str | None = None, status: str | None = "active",
+                      confidence: str | None = None) -> list[sqlite3.Row]:
         sql, args = "SELECT * FROM memories WHERE 1=1", []
         if type:
             sql += " AND type=?"; args.append(type)
         if status:
             sql += " AND status=?"; args.append(status)
+        if confidence:
+            sql += " AND confidence=?"; args.append(confidence)
         return self.conn.execute(sql + " ORDER BY created_at DESC, id DESC", args).fetchall()
 
     def search(self, query: str, limit: int = 10) -> list[sqlite3.Row]:
