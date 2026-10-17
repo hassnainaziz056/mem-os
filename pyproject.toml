@@ -3,7 +3,7 @@ name = "mem-os"
 version = "0.1.0"
 description = "Persistent project memory for continuing work across AI coding assistants"
 requires-python = ">=3.11"
-dependencies = ["mcp>=2.0"]
+dependencies = ["mcp>=2.0", "watchdog>=6.0", "GitPython>=3.1"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

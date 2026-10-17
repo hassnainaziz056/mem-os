@@ -15,7 +15,15 @@ def main() -> None:
     h.add_argument("--task", help="current task, to focus the brief")
     h.add_argument("--out", help="write Markdown to this file (e.g. for ChatGPT)")
     sub.add_parser("serve", help="run the MCP server over stdio")
+    w = sub.add_parser("watch", help="record Git/file events until Ctrl+C")
+    w.add_argument("--interval", type=float, default=1.0, help="seconds between checks (default 1)")
+    w.add_argument("--debounce", type=float, default=1.0, help="seconds a file must be quiet (default 1)")
     args = parser.parse_args()
+
+    if args.cmd == "watch":
+        from memos.observer.watcher import run
+        run(args.repo, args.interval, args.debounce)
+        return
 
     if args.cmd == "serve":
         import os

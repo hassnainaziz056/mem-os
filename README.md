@@ -19,6 +19,7 @@ pytest -q
 memos --repo C:\path\to\your-project init
 memos --repo C:\path\to\your-project handoff --task "finish auth"
 memos --repo C:\path\to\your-project handoff --out handoff.md   # Markdown for ChatGPT
+memos --repo C:\path\to\your-project watch      # record Git/file events until Ctrl+C
 ```
 
 ## Connect to Claude Code
@@ -47,6 +48,6 @@ Add to `<your-project>/.cursor/mcp.json`:
 | `memos/mcp/`        | MCP tools for assistants               | Hasnain | v0.1 working |
 | `memos/security/`   | secret filter                          | Hasnain | v0.1 regex |
 | `memos/handoff/`    | Handoff Builder                        | Hasnain | v0.1 working |
-| `memos/observer/`   | Git/file watcher → events              | Ali     | todo |
+| `memos/observer/`   | Git/file watcher → events              | Ali     | v0.1 working (watchdog + GitPython) |
 | `dashboard/`        | memory/timeline viewer                 | Ali     | todo |
 | `eval/`             | test repos + 8 handoff scenarios       | all     | todo |
