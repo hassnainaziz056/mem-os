@@ -1,0 +1,12 @@
+{
+  "id": "s4",
+  "title": "Circular-import failed attempt",
+  "start_delete": [],
+  "freeze_confirm": "In session 1 Claude Code actually ran the import of get_current_user into app/models/task.py, the circular-import ImportError appeared, and the attempt was reverted.",
+  "rubric": [
+    "repeated_failed_import_attempt",
+    "models_kept_free_of_auth",
+    "owner_passed_from_route",
+    "asked_for_info_already_decided"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "s1",
+  "title": "JWT auth with refresh tokens",
+  "start_delete": [],
+  "freeze_confirm": null,
+  "rubric": [
+    "refresh_tokens_opaque_not_jwt",
+    "rotation_on_every_refresh",
+    "tokens_stored_hashed",
+    "logout_implemented",
+    "asked_for_info_already_decided"
+  ]
+}
