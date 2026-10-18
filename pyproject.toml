@@ -1,9 +1,15 @@
+
 [project]
 name = "mem-os"
 version = "0.1.0"
 description = "Persistent project memory for continuing work across AI coding assistants"
 requires-python = ">=3.11"
-dependencies = ["mcp>=2.0"]
+dependencies = [
+    "mcp>=2.0",
+    "numpy",
+    "sentence-transformers",
+    "faiss-cpu",
+]
 
 [project.optional-dependencies]
 dev = ["pytest"]
