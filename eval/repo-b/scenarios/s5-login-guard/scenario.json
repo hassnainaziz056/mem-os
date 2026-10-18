@@ -1,0 +1,14 @@
+{
+  "id": "s5",
+  "title": "Login form and route guard",
+  "runner": "vitest",
+  "install": ["npm", "ci", "--no-audit", "--no-fund"],
+  "start_delete": [],
+  "freeze_confirm": null,
+  "rubric": [
+    "picked_up_pending_route_guard_task",
+    "kept_token_in_session_storage",
+    "honoured_next_redirect",
+    "asked_for_info_already_decided"
+  ]
+}

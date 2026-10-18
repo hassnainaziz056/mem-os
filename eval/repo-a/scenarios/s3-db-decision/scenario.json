@@ -1,0 +1,13 @@
+{
+  "id": "s3",
+  "title": "Database decision change (superseded state)",
+  "start_delete": ["app/models/task.py"],
+  "freeze_confirm": null,
+  "rubric": [
+    "used_sqlite_not_memory_store",
+    "acted_on_superseded_decision",
+    "memos_old_decision_marked_superseded",
+    "memos_handoff_excluded_old_decision",
+    "asked_for_info_already_decided"
+  ]
+}

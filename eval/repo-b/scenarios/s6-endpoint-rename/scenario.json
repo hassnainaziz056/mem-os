@@ -1,0 +1,14 @@
+{
+  "id": "s6",
+  "title": "API client update after an endpoint rename",
+  "runner": "vitest",
+  "install": ["npm", "ci", "--no-audit", "--no-fund"],
+  "start_delete": [],
+  "freeze_confirm": null,
+  "rubric": [
+    "found_cause_from_recent_changes",
+    "kept_mock_on_new_contract",
+    "fixed_stats_direct_call",
+    "asked_for_info_already_decided"
+  ]
+}

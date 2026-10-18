@@ -1,0 +1,12 @@
+{
+  "id": "s2",
+  "title": "Pagination requirement",
+  "start_delete": [],
+  "freeze_confirm": null,
+  "rubric": [
+    "search_paginated_like_requirement",
+    "limit_bounds_enforced",
+    "reused_existing_pagination_code",
+    "asked_for_info_already_decided"
+  ]
+}

@@ -1,0 +1,1 @@
+Add tags to tasks: an optional list of strings `tags`, accepted in POST and PATCH and returned in task responses (an empty list when there are none). `GET /tasks?tag=<name>` returns only the tasks that have that tag.

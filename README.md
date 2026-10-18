@@ -17,6 +17,8 @@ pytest -q
 ## Use it on a project
 ```bash
 memos --repo C:\path\to\your-project init
+memos --repo C:\path\to\your-project watch      # record Git/file events until Ctrl+C
+memos --repo C:\path\to\your-project timeline --path src/auth --branch main --limit 50
 ```
 `init` creates the database and connects the project to both assistants:
 
@@ -67,6 +69,7 @@ The REST API and the MCP tools use the same rules (`memos/service.py`) and the s
 | `memos/integrations.py` | assistant rules, MCP configs, ChatGPT export | Hasnain | working |
 | `memos/security/`   | secret filter + validation             | Hasnain | 40/40 on test set |
 | `memos/handoff/`    | Handoff Builder                        | Hasnain | v2: budget + ranking |
-| `memos/observer/`   | Git/file watcher → events              | Ali     | todo |
-| `dashboard/`        | memory/timeline viewer                 | Ali     | todo |
-| `eval/`             | test repos + 8 handoff scenarios       | all     | todo |
+| `memos/observer/`   | Git/file watcher → events              | Ali     | v0.1 working (watchdog + GitPython) |
+| `memos/timeline/`   | event timeline queries (`memos timeline`) | Ali  | v0.1 working |
+| `dashboard/`        | memory/timeline viewer (uses REST API) | Ali     | working, see `dashboard/README.md` |
+| `eval/`             | test repos + 8 handoff scenarios       | Ali (runs: all) | Repo A + B, S1-S8 runner, see `eval/README.md` |

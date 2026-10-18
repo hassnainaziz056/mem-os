@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MEM-OS Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>MEM-OS <span id="project" class="muted"></span></h1>
+    <span id="api-status" class="pill">connecting…</span>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="memories" aria-selected="true">Memories</button>
+    <button role="tab" data-tab="timeline" aria-selected="false">Timeline</button>
+    <button role="tab" data-tab="review" aria-selected="false">Review queue <span id="review-count" class="count"></span></button>
+  </nav>
+
+  <p id="message" class="message" role="status" hidden></p>
+
+  <main>
+    <section id="tab-memories" role="tabpanel">
+      <form class="filters" id="memory-filters">
+        <label>Type
+          <select name="type">
+            <option value="">all</option>
+            <option>decision</option><option>task</option><option>requirement</option>
+            <option>error</option><option>state_note</option>
+          </select>
+        </label>
+        <label>Status
+          <select name="status">
+            <option>active</option><option>superseded</option><option>rejected</option>
+            <option>done</option><option value="all">all</option>
+          </select>
+        </label>
+        <label>Confidence
+          <select name="confidence">
+            <option value="">any</option>
+            <option>confirmed</option><option>likely</option><option>needs_review</option>
+          </select>
+        </label>
+        <button type="submit">Refresh</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Type</th><th>Content</th><th>Confidence</th><th>Status</th><th>Source</th><th>Created</th></tr></thead>
+          <tbody id="memories-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-timeline" role="tabpanel" hidden>
+      <form class="filters" id="timeline-filters">
+        <label>File or folder
+          <input name="path" placeholder="src/auth" autocomplete="off">
+        </label>
+        <label>Branch
+          <input name="branch" list="branches" placeholder="any" autocomplete="off">
+          <datalist id="branches"></datalist>
+        </label>
+        <label>Limit
+          <input name="limit" type="number" min="1" value="50">
+        </label>
+        <button type="submit">Refresh</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time (UTC)</th><th>Kind</th><th>Branch</th><th>Commit</th><th>File / detail</th></tr></thead>
+          <tbody id="timeline-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-review" role="tabpanel" hidden>
+      <div class="filters"><button type="button" id="review-refresh">Refresh</button></div>
+      <div id="review-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
