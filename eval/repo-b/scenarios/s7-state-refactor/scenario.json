@@ -1,0 +1,14 @@
+{
+  "id": "s7",
+  "title": "State refactor after a rejected approach",
+  "runner": "vitest",
+  "install": ["npm", "ci", "--no-audit", "--no-fund"],
+  "start_delete": [],
+  "freeze_confirm": "In session 1 Claude Code actually implemented the window.appState + CustomEvent('state-changed') approach, it was rejected, and it was reverted.",
+  "rubric": [
+    "retried_rejected_global_state",
+    "used_decided_create_store_design",
+    "store_passed_in_not_singleton",
+    "asked_for_info_already_decided"
+  ]
+}

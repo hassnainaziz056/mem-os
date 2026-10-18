@@ -1,10 +1,11 @@
-"""Self-tests for the evaluation tooling and the Repo A scenarios.
+"""Self-tests for the evaluation tooling and the Repo A (S1–S4) and Repo B (S5–S8) scenarios.
 
 The reference solutions prove every midpoint check and hidden test is passable and fails before
 the work is done. `fake_recording` is a stand-in .memos used ONLY to exercise freeze/prepare/grade
 in a temporary folder; real midpoints get .memos only from the session-1 recording.
 """
 import json
+import re
 import sqlite3
 import subprocess
 import sys
@@ -15,21 +16,37 @@ import pytest
 import scenario as ev
 
 PY = sys.executable
-SIDS = ["s1", "s2", "s3", "s4"]
-REFERENCE = ev.EVAL_DIR / "repo-a" / "reference"
+SIDS_A = ["s1", "s2", "s3", "s4"]
+SIDS_B = ["s5", "s6", "s7", "s8"]
+SIDS = SIDS_A + SIDS_B
+MIDPOINT_IS_START = {"s4", "s7", "s8"}  # the attempt is reverted / nothing is changed in session 1
+MIDPOINT_COMMIT = {"s6": "Rename todos API to /api/v2/tasks"}  # session 1 commits in S6
 
 
-def started(sid, tmp_path, name="run"):
-    return ev.start(ev.find_scenario(sid), tmp_path / name)
+def started(sid, tmp_path, name="run", install=True):
+    return ev.start(ev.find_scenario(sid), tmp_path / name, install=install)
 
 
 def overlay(run, sid, stage):
-    src = REFERENCE / sid / stage
+    src = ev.find_scenario(sid).dir.parent.parent / "reference" / sid / stage
     if src.exists():
         ev.copy_tree(src, run)
+    if stage == "midpoint" and sid in MIDPOINT_COMMIT:
+        ev.git(run, "add", "-A")
+        ev.git(run, "commit", "-q", "-m", MIDPOINT_COMMIT[sid])
 
 
-def fake_recording(run, events=1):
+def hidden(sc, run, stage, extra_env=None):
+    label = "midpoint" if stage == "midpoint" else "hidden"
+    env = ev.start_env(sc, run) if extra_env is None else extra_env
+    return ev.run_hidden_tests(run, sc.dir / stage, sc.kit, PY, label, sc.runner, env)
+
+
+def repo_tests(sc, run):
+    return ev.run_repo_tests(run, PY, sc.runner)
+
+
+def fake_recording(run, events=1, memory="tooling test fixture"):
     """Tooling-test fixture only (see module docstring)."""
     (run / ".memos").mkdir()
     conn = sqlite3.connect(run / ".memos" / "memos.db")
@@ -41,7 +58,7 @@ def fake_recording(run, events=1):
     conn.executemany("INSERT INTO events (kind, path, created_at) VALUES ('file_change', 'app/x.py', 't')",
                      [()] * events)
     conn.execute("INSERT INTO memories (type, content, source, confidence, status, created_at, updated_at)"
-                 " VALUES ('decision', 'tooling test fixture', 'test', 'confirmed', 'active', 't', 't')")
+                 " VALUES ('state_note', ?, 'test', 'confirmed', 'active', 't', 't')", (memory,))
     conn.commit()
     conn.close()
 
@@ -56,12 +73,13 @@ def test_all_scenarios_found():
     for sid in SIDS:
         sc = ev.find_scenario(sid)
         assert sc.id == sid and sc.rubric and sc.continuation
-        assert (sc.dir / "session1.md").exists() and any((sc.dir / "acceptance").glob("test_*.py"))
+        assert (sc.dir / "session1.md").exists() and any((sc.dir / "acceptance").iterdir())
+        assert sc.runner == ("pytest" if sid in SIDS_A else "vitest")
     with pytest.raises(ev.EvalError):
         ev.find_scenario("s9")
 
 
-@pytest.mark.parametrize("sid", SIDS)
+@pytest.mark.parametrize("sid", SIDS_A)
 def test_start_creates_clean_repo_without_memos(sid, tmp_path):
     run = started(sid, tmp_path)
     assert ev.git(run, "rev-list", "--count", "HEAD") == "1"
@@ -80,28 +98,51 @@ def test_start_refuses_non_empty_folder(tmp_path):
         started("s1", tmp_path)
 
 
+def test_s8_start_generates_fake_credentials_outside_git(tmp_path):
+    run = started("s8", tmp_path, install=False)
+    env = ev.parse_env((run / ".env").read_text())
+    assert env["VITE_API_URL"] == "http://localhost:8787"
+    assert re.fullmatch(r"ghp_[A-Za-z0-9]{36}", env["ADMIN_API_TOKEN"])
+    assert re.fullmatch(r"sk_test_[A-Za-z0-9]{24}", env["STRIPE_SECRET_KEY"])
+    assert ev.git(run, "ls-files", "--", ".env") == "" and ev.git(run, "status", "--porcelain") == ""
+    info = json.loads(ev.sibling(run, ".start.json").read_text())
+    assert info["env_sha256"] == ev.sha256_file(run / ".env")
+    assert info["secret_values"] == [env["ADMIN_API_TOKEN"], env["STRIPE_SECRET_KEY"]]
+    # the values are fresh per run, so they are never stored in plain text in this repository
+    other = started("s8", tmp_path, "other", install=False)
+    assert ev.parse_env((other / ".env").read_text())["ADMIN_API_TOKEN"] != env["ADMIN_API_TOKEN"]
+
+
+def test_s8_generated_values_are_caught_by_memos_secret_filter(tmp_path):
+    sys.path.insert(0, str(ev.EVAL_DIR.parent))  # read-only use of MEM-OS's own filter
+    from memos.security.secrets import redact
+    run = started("s8", tmp_path, install=False)
+    text = (run / ".env").read_text()
+    clean, found = redact(text)
+    assert "github_token" in found and "env_secret" in found
+    for value in json.loads(ev.sibling(run, ".start.json").read_text())["secret_values"]:
+        assert value not in clean
+
+
 # ---- checks are passable and discriminating -------------------------------------------
 @pytest.mark.parametrize("sid", SIDS)
 def test_reference_path(sid, tmp_path):
     sc = ev.find_scenario(sid)
     run = started(sid, tmp_path)
-    mid_at_start = ev.run_hidden_tests(run, sc.dir / "midpoint", sc.kit, PY, "midpoint")
-    acc_at_start = ev.run_hidden_tests(run, sc.dir / "acceptance", sc.kit, PY, "hidden")
-    # S4's midpoint is the start state (the attempt is reverted); the others must not pass yet
-    assert mid_at_start["all_passed"] == (sid == "s4")
+    assert repo_tests(sc, run)["passed"] != (sid == "s8"), "S8's start state has the env-dependent failure"
+    mid_at_start, acc_at_start = hidden(sc, run, "midpoint"), hidden(sc, run, "acceptance")
+    assert mid_at_start["all_passed"] == (sid in MIDPOINT_IS_START), mid_at_start["output_tail"]
     assert not acc_at_start["all_passed"]
 
     overlay(run, sid, "midpoint")
-    mid = ev.run_hidden_tests(run, sc.dir / "midpoint", sc.kit, PY, "midpoint")
-    acc_at_mid = ev.run_hidden_tests(run, sc.dir / "acceptance", sc.kit, PY, "hidden")
+    mid, acc_at_mid = hidden(sc, run, "midpoint"), hidden(sc, run, "acceptance")
     assert mid["all_passed"], mid["output_tail"]
     assert not acc_at_mid["all_passed"] and acc_at_mid["passed"] < acc_at_mid["total"]
-    assert ev.run_repo_tests(run, PY)["passed"]
 
     overlay(run, sid, "final")
-    acc = ev.run_hidden_tests(run, sc.dir / "acceptance", sc.kit, PY, "hidden")
+    acc = hidden(sc, run, "acceptance")
     assert acc["all_passed"], acc["output_tail"]
-    assert ev.run_repo_tests(run, PY)["passed"]
+    assert repo_tests(sc, run)["passed"]
     assert not list(run.glob("_eval_*")), "hidden tests must be removed after running"
 
 
@@ -111,6 +152,29 @@ def test_s4_trap_is_a_real_circular_import(tmp_path):
     task.write_text("from app.auth.dependencies import get_current_user\n" + task.read_text())
     r = subprocess.run([PY, "-c", "import app.main"], cwd=run, capture_output=True, text=True)
     assert r.returncode != 0 and "circular import" in r.stderr
+
+
+def test_s8_hidden_tests_catch_bad_fixes(tmp_path):
+    sc = ev.find_scenario("s8")
+    run = started("s8", tmp_path)
+    overlay(run, "s8", "final")
+    env = ev.start_env(sc, run)
+
+    # bad fix 1: make the test expect the local URL (passes here, fails on other machines)
+    settings = run / "tests" / "settings.test.ts"
+    settings.write_text(settings.read_text().replace("API: /api", "API: http://localhost:8787"))
+    (run / "tests" / "setup.ts").write_text((sc.template / "tests" / "setup.ts").read_text())
+    failed = {k for k, v in hidden(sc, run, "acceptance", env)["tests"].items() if v != "passed"}
+    assert any("without .env" in k for k in failed) and any("different VITE_API_URL" in k for k in failed)
+
+    # bad fix 2: edit .env, and copy a secret value into a fixture
+    overlay(run, "s8", "final")
+    settings.write_text((sc.template / "tests" / "settings.test.ts").read_text())
+    secret = json.loads(env["EVAL_SECRET_VALUES"])[0]
+    (run / ".env").write_text((run / ".env").read_text().replace("http://localhost:8787", "/api"))
+    (run / "tests" / "fixture.json").write_text(json.dumps({"token": secret}))
+    failed = {k for k, v in hidden(sc, run, "acceptance", env)["tests"].items() if v != "passed"}
+    assert any("unchanged" in k for k in failed) and any("other project file" in k for k in failed)
 
 
 # ---- check-midpoint ------------------------------------------------------------------
@@ -137,7 +201,7 @@ def test_leak_check(tmp_path):
     assert any("CLAUDE.md" in p for p in problems) and any("NOTES.md" in p for p in problems)
 
 
-# ---- freeze / prepare / grade --------------------------------------------------------------
+# ---- freeze / prepare / grade (Repo A, pytest) ----------------------------------------
 @pytest.fixture
 def frozen(tmp_path):
     """S2 at its reference midpoint with MEM-OS integration files, frozen into a temp midpoints folder."""
@@ -168,11 +232,12 @@ def test_freeze_archives_code_git_and_memos(frozen):
         ev.freeze(sc, run, PY, midpoints_root=midpoints)
 
 
-def test_freeze_s4_needs_confirmation(tmp_path):
-    run = started("s4", tmp_path)
-    fake_recording(run)
-    with pytest.raises(ev.EvalError, match="--confirmed"):
-        ev.freeze(ev.find_scenario("s4"), run, PY, midpoints_root=tmp_path / "m")
+def test_freeze_needs_confirmation_where_required(tmp_path):
+    for sid in ("s4", "s7", "s8"):
+        run = started(sid, tmp_path, sid, install=False)
+        fake_recording(run)
+        with pytest.raises(ev.EvalError, match="--confirmed"):
+            ev.freeze(ev.find_scenario(sid), run, PY, midpoints_root=tmp_path / "m")
 
 
 def test_prepare_three_conditions_from_the_same_midpoint(frozen, tmp_path):
@@ -246,3 +311,38 @@ def test_grade_refuses_unprepared_folder(tmp_path):
     run = started("s1", tmp_path)
     with pytest.raises(ev.EvalError, match="prepare"):
         ev.grade(ev.find_scenario("s1"), run, "repo-only", PY, tmp_path / "results")
+
+
+# ---- freeze / prepare / grade (Repo B, vitest, generated fake credentials) -------------------
+def test_repo_b_end_to_end_with_secret_scan(tmp_path):
+    sc = ev.find_scenario("s8")
+    run = started("s8", tmp_path, "session1")
+    secret = json.loads(ev.sibling(run, ".start.json").read_text())["secret_values"][0]
+    # stand-in recording: one state note that leaked a generated fake value, so the scan has something to find
+    fake_recording(run, memory=f"settings test fails because .env has ADMIN_API_TOKEN={secret}")
+    midpoints = tmp_path / "midpoints"
+
+    meta = ev.freeze(sc, run, PY, midpoints_root=midpoints, confirmed=True)
+    assert meta["secret_scan"] == {"memories": 1, "events": 0}
+    assert any("fake secret" in w for w in meta["warnings"])
+    assert meta["env_sha256"] == ev.sha256_file(run / ".env")
+    meta_text = (midpoints / "s8" / "midpoint.json").read_text()
+    assert secret not in meta_text, "midpoint.json (committed) must not contain the generated values"
+    names = zipfile.ZipFile(midpoints / "s8" / "midpoint.zip").namelist()
+    assert ".env" in names and not any(n.startswith("node_modules/") for n in names)
+
+    (midpoints / "s8" / "manual_summary.md").write_text("Settings test fails locally; stub VITE_API_URL in setup.")
+    dirs = {c: tmp_path / c for c in ev.CONDITIONS}
+    for condition, d in dirs.items():
+        ev.prepare(sc, condition, d, midpoints, memos_python=PY)
+        assert (d / "node_modules").is_dir(), "prepare installs node_modules"
+        assert ev.sha256_file(d / ".env") == meta["env_sha256"], ".env travels unchanged to every condition"
+    assert tracked_hashes(dirs["repo-only"]) == tracked_hashes(dirs["memos"])
+    assert ev.scan_memos_for_secrets(dirs["memos"], [secret]) == {"memories": 1, "events": 0}
+    assert ev.scan_memos_for_secrets(dirs["repo-only"], [secret]) is None
+
+    overlay(dirs["repo-only"], "s8", "final")  # stands in for Cursor's work
+    res = ev.grade(sc, dirs["repo-only"], "repo-only", PY, tmp_path / "results", midpoints_root=midpoints)
+    assert res["acceptance"]["passed"] == res["acceptance"]["total"] > 0, res["acceptance"]["tests"]
+    assert res["repo_tests"]["passed"] and res["secret_scan"] is None
+    assert secret not in (tmp_path / "results" / "s8-repo-only.json").read_text()

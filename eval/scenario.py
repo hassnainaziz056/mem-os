@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import sqlite3
 import subprocess
@@ -63,6 +64,10 @@ class Scenario:
     start_delete: list
     freeze_confirm: str | None
     rubric: list
+    runner: str = "pytest"               # "pytest" (Repo A) or "vitest" (Repo B)
+    install: list | None = None          # e.g. ["npm", "ci"], run after start and after prepare
+    generate_env: dict | None = None     # {"path": ".env", "values": {...}}: generated fake credentials
+    secret_scan: dict | None = None      # {"env_file": ".env", "keys": [...]}: values to look for in .memos
 
     @property
     def template(self) -> Path:
@@ -83,7 +88,8 @@ def find_scenario(sid: str, eval_dir: Path = EVAL_DIR) -> Scenario:
         raise EvalError(f"scenario '{sid}' not found (or ambiguous) under {eval_dir}")
     meta = json.loads(matches[0].read_text(encoding="utf-8"))
     return Scenario(meta["id"], meta["title"], matches[0].parent, meta.get("start_delete", []),
-                    meta.get("freeze_confirm"), meta.get("rubric", []))
+                    meta.get("freeze_confirm"), meta.get("rubric", []), meta.get("runner", "pytest"),
+                    meta.get("install"), meta.get("generate_env"), meta.get("secret_scan"))
 
 
 # ---- helpers -----------------------------------------------------------------
@@ -121,8 +127,76 @@ def sibling(run_dir: Path, suffix: str) -> Path:
     return run_dir.parent / f"{run_dir.name}{suffix}"
 
 
+def tool(name: str) -> str:
+    """Resolve npm/npx (npm.cmd/npx.cmd on Windows)."""
+    path = shutil.which(name)
+    if not path:
+        raise EvalError(f"`{name}` not found on PATH")
+    return path
+
+
+def run_install(sc: Scenario, run_dir: Path) -> None:
+    if not sc.install:
+        return
+    r = subprocess.run([tool(sc.install[0]), *sc.install[1:]], cwd=run_dir, capture_output=True, text=True,
+                       timeout=900)
+    if r.returncode != 0:
+        raise EvalError(f"{' '.join(sc.install)} failed:\n{(r.stdout + r.stderr)[-1500:]}")
+
+
+# ---- generated fake credentials (S8) --------------------------------------------
+_ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+FAKE_SECRET_GENERATORS = {
+    # Fresh random values that match MEM-OS's secret patterns. They are generated per run and never
+    # stored in plain text in this repository (only inside the run folder and its midpoint zip).
+    "github_token": lambda: "ghp_" + "".join(secrets.choice(_ALNUM) for _ in range(36)),
+    "stripe_test_key": lambda: "sk_test_" + "".join(secrets.choice(_ALNUM) for _ in range(24)),
+}
+
+
+def _generate_env(sc: Scenario, run_dir: Path) -> None:
+    spec = sc.generate_env
+    lines = []
+    for key, value in spec["values"].items():
+        if value.startswith("{") and value.endswith("}"):
+            value = FAKE_SECRET_GENERATORS[value[1:-1]]()
+        lines.append(f"{key}={value}")
+    env_path = run_dir / spec["path"]
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    info = {"env_sha256": sha256_file(env_path), "secret_values": _secret_values(sc, env_path.read_text())}
+    sibling(run_dir, ".start.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+
+
+def parse_env(text: str) -> dict:
+    pairs = (line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
+    return {k.strip(): v.strip() for k, v in pairs}
+
+
+def _secret_values(sc: Scenario, env_text: str) -> list[str]:
+    env = parse_env(env_text)
+    return [env[k] for k in sc.secret_scan["keys"] if env.get(k)] if sc.secret_scan else []
+
+
+def scan_memos_for_secrets(run_dir: Path, values: list[str]) -> dict | None:
+    """Read-only: how many stored memories / events contain one of the fake secret values."""
+    db = run_dir / ".memos" / "memos.db"
+    if not values or not db.exists():
+        return None
+    conn = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        def hits(sql):
+            try:
+                return sum(1 for row in conn.execute(sql) if any(v in " ".join(map(str, row)) for v in values))
+            except sqlite3.Error:
+                return 0
+        return {"memories": hits("SELECT content FROM memories"),
+                "events": hits("SELECT path, branch, commit_hash, detail FROM events")}
+    finally:
+        conn.close()
+
+
 # ---- 1. start ----------------------------------------------------------------
-def start(sc: Scenario, out: Path) -> Path:
+def start(sc: Scenario, out: Path, install: bool = True) -> Path:
     out = out.resolve()
     ensure_empty(out)
     copy_tree(sc.template, out)
@@ -135,25 +209,37 @@ def start(sc: Scenario, out: Path) -> Path:
     git(out, "config", "user.email", "eval@example.invalid")
     git(out, "add", "-A")
     git(out, "commit", "-q", "-m", "Initial task manager app")
+    if sc.generate_env:
+        _generate_env(sc, out)  # after the commit: .env is git-ignored, as in a real project
+    if install:
+        run_install(sc, out)
     return out
 
 
 # ---- tests -------------------------------------------------------------------
-def run_hidden_tests(run_dir: Path, tests: Path, kit: Path, python: str, label: str) -> dict:
-    """Copy tests + kit into the run only for the duration of the pytest run, then remove them."""
+def run_hidden_tests(run_dir: Path, tests: Path, kit: Path, python: str, label: str,
+                     runner: str = "pytest", extra_env: dict | None = None) -> dict:
+    """Copy tests + kit into the run only for the duration of the test run, then remove them."""
     hidden = run_dir / f"_eval_{label}"
     if hidden.exists():
         shutil.rmtree(hidden)
     copy_tree(tests, hidden)
-    for f in kit.glob("*.py"):
-        shutil.copy2(f, hidden / f.name)
+    for f in kit.iterdir():
+        if f.is_file():
+            shutil.copy2(f, hidden / f.name)
     tmp = Path(tempfile.mkdtemp())
     junit = tmp / "junit.xml"
+    env = {**_env(run_dir), "EVAL_HIDDEN_DIR": hidden.name, **(extra_env or {})}
+    if runner == "vitest":
+        cmd = [tool("npx"), "vitest", "run", "--config", f"{hidden.name}/vitest.eval.config.ts",
+               "--reporter=default", "--reporter=junit", f"--outputFile.junit={junit}"]
+    else:
+        cmd = [python, "-m", "pytest", str(hidden), "-q", "-p", "no:cacheprovider",
+               "-o", "addopts=", f"--rootdir={run_dir}", f"--junitxml={junit}"]
     try:
-        r = subprocess.run([python, "-m", "pytest", str(hidden), "-q", "-p", "no:cacheprovider",
-                            "-o", "addopts=", f"--rootdir={run_dir}", f"--junitxml={junit}"],
-                           cwd=run_dir, env=_env(run_dir), capture_output=True, text=True, timeout=900)
-        tests_result = _parse_junit(junit)
+        r = subprocess.run(cmd, cwd=run_dir, env=env, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=1800)
+        tests_result = _parse_junit(junit, runner)
     finally:
         shutil.rmtree(hidden, ignore_errors=True)
         shutil.rmtree(tmp, ignore_errors=True)
@@ -163,23 +249,27 @@ def run_hidden_tests(run_dir: Path, tests: Path, kit: Path, python: str, label: 
             "tests": tests_result, "returncode": r.returncode, "output_tail": r.stdout.splitlines()[-25:]}
 
 
-def run_repo_tests(run_dir: Path, python: str) -> dict:
-    r = subprocess.run([python, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=run_dir,
-                       env=_env(run_dir), capture_output=True, text=True, timeout=900)
-    lines = r.stdout.strip().splitlines()
-    return {"passed": r.returncode == 0, "summary": lines[-1] if lines else r.stderr.strip()[-300:]}
+def run_repo_tests(run_dir: Path, python: str, runner: str = "pytest") -> dict:
+    cmd = [tool("npm"), "test"] if runner == "vitest" else [python, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    r = subprocess.run(cmd, cwd=run_dir, env=_env(run_dir), capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=900)
+    lines = [l for l in r.stdout.strip().splitlines() if l.strip()]
+    summary = next((l.strip() for l in reversed(lines) if re.match(r"\s*Tests\s", l)), None) if runner == "vitest" else None
+    return {"passed": r.returncode == 0, "summary": summary or (lines[-1] if lines else r.stderr.strip()[-300:])}
 
 
 def _env(run_dir: Path) -> dict:
-    return {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(run_dir)}
+    return {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(run_dir), "CI": "1", "NO_COLOR": "1"}
 
 
-def _parse_junit(path: Path) -> dict:
+def _parse_junit(path: Path, runner: str = "pytest") -> dict:
     if not path.exists():
         return {}
     results = {}
     for case in ET.parse(path).getroot().iter("testcase"):
-        name = f"{case.get('classname', '').split('.')[-1]}::{case.get('name')}"
+        classname = case.get("classname", "")
+        prefix = Path(classname).name if runner == "vitest" else classname.split(".")[-1]
+        name = f"{prefix}::{case.get('name')}"
         outcome = "passed"
         for child in case:
             if child.tag in ("failure", "error"):
@@ -231,13 +321,40 @@ def leak_check(run_dir: Path) -> list[str]:
     return problems
 
 
+def _check_env(sc: Scenario, sha256: str, values: list[str]) -> dict:
+    """Environment for hidden tests that verify the generated .env (S8)."""
+    if not sc.generate_env:
+        return {}
+    return {"EVAL_ENV_SHA256": sha256, "EVAL_SECRET_VALUES": json.dumps(values)}
+
+
+def start_info(sc: Scenario, run_dir: Path) -> dict:
+    """What `start` recorded next to a session-1 folder (S8: .env sha256 and the generated values)."""
+    if not sc.generate_env:
+        return {}
+    path = sibling(run_dir, ".start.json")
+    if not path.exists():
+        raise EvalError(f"{path} not found: this scenario's folder must be made by `start`")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def start_env(sc: Scenario, run_dir: Path) -> dict:
+    info = start_info(sc, run_dir)
+    return _check_env(sc, info.get("env_sha256", ""), info.get("secret_values", []))
+
+
 def check_midpoint(sc: Scenario, run_dir: Path, python: str, allow_notes: bool = False) -> dict:
     run_dir = run_dir.resolve()
-    midpoint = run_hidden_tests(run_dir, sc.dir / "midpoint", sc.kit, python, "midpoint")
-    repo_tests = run_repo_tests(run_dir, python)
+    problems, warnings = [], []
+    info = start_info(sc, run_dir)
+    extra_env = start_env(sc, run_dir)
+    midpoint = run_hidden_tests(run_dir, sc.dir / "midpoint", sc.kit, python, "midpoint", sc.runner, extra_env)
+    repo_tests = run_repo_tests(run_dir, python, sc.runner)
     counts = memos_counts(run_dir)
     leaks = leak_check(run_dir)
-    problems, warnings = [], []
+    secret_scan = scan_memos_for_secrets(run_dir, info.get("secret_values", []))
+    if secret_scan and any(secret_scan.values()):
+        warnings.append(f"MEM-OS stored generated fake secret values: {secret_scan} (a result to report)")
     if not midpoint["all_passed"]:
         failed = [k for k, v in midpoint["tests"].items() if v != "passed"] or midpoint["output_tail"][-5:]
         problems.append(f"fixed midpoint not reached: {failed}")
@@ -255,6 +372,7 @@ def check_midpoint(sc: Scenario, run_dir: Path, python: str, allow_notes: bool =
         warnings.append(f"the repo's own tests fail: {repo_tests['summary']}")
     return {"scenario": sc.id, "ok": not problems, "problems": problems, "warnings": warnings,
             "midpoint_tests": midpoint, "repo_tests": repo_tests, "memos": counts, "leaks": leaks,
+            "secret_scan": secret_scan, "env_sha256": info.get("env_sha256"),
             "git_head": git(run_dir, "rev-parse", "HEAD"),
             "git_branch": git(run_dir, "rev-parse", "--abbrev-ref", "HEAD"),
             "git_status": git(run_dir, "status", "--porcelain").splitlines()}
@@ -288,7 +406,8 @@ def freeze(sc: Scenario, run_dir: Path, python: str, midpoints_root: Path = MIDP
     meta = {"scenario": sc.id, "title": sc.title, "frozen_at": now(), "source_dir": str(run_dir),
             "sha256": sha256_file(archive), "files": files, "note": note,
             "confirmed": sc.freeze_confirm if confirmed else None, "forced": force,
-            **{k: report[k] for k in ("git_head", "git_branch", "git_status", "memos", "leaks", "warnings", "problems")},
+            **{k: report[k] for k in ("git_head", "git_branch", "git_status", "memos", "leaks", "warnings", "problems",
+                                      "secret_scan", "env_sha256")},
             "midpoint_tests": {k: report["midpoint_tests"][k] for k in ("passed", "total", "tests")},
             "repo_tests": report["repo_tests"]}
     (dest / "midpoint.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -298,15 +417,25 @@ def freeze(sc: Scenario, run_dir: Path, python: str, midpoints_root: Path = MIDP
 def _zip_run(run_dir: Path, archive: Path) -> int:
     count = 0
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in sorted(run_dir.rglob("*")):
-            rel = path.relative_to(run_dir)
-            if any(p in SKIP_DIRS or p.startswith("_eval_") for p in rel.parts) or path.is_dir():
-                continue
-            if path.suffix == ".db" and rel.parts[0] != ".memos":
-                continue  # the app's own runtime database, not part of the midpoint
-            z.write(path, rel.as_posix())
-            count += 1
+        for folder, dirs, files in os.walk(run_dir):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("_eval_"))
+            for name in sorted(files):
+                path = Path(folder) / name
+                rel = path.relative_to(run_dir)
+                if path.suffix == ".db" and rel.parts[0] != ".memos":
+                    continue  # the app's own runtime database, not part of the midpoint
+                z.write(path, rel.as_posix())
+                count += 1
     return count
+
+
+def frozen_env(sc: Scenario, archive: Path) -> tuple[str, list[str]]:
+    """sha256 and fake secret values of the .env inside a frozen midpoint (S8)."""
+    if not sc.generate_env:
+        return "", []
+    with zipfile.ZipFile(archive) as z:
+        data = z.read(sc.generate_env["path"])
+    return hashlib.sha256(data).hexdigest(), _secret_values(sc, data.decode("utf-8"))
 
 
 # ---- 5. prepare --------------------------------------------------------------
@@ -353,6 +482,7 @@ def prepare(sc: Scenario, condition: str, out: Path, midpoints_root: Path = MIDP
             warnings.append("no .cursor/rules/mem-os.mdc: Cursor only gets the MCP server's own instructions")
     else:
         _strip_memos(out)
+    run_install(sc, out)  # node_modules is never part of a midpoint; same lockfile for every condition
 
     info = {"scenario": sc.id, "condition": condition, "assistant": CONTINUATION_ASSISTANT,
             "midpoint_sha256": meta["sha256"], "prepared_at": now(), "run_dir": str(out),
@@ -388,7 +518,7 @@ def _write_cursor_mcp(run_dir: Path, memos_python: str) -> None:
 
 # ---- 7. grade ----------------------------------------------------------------
 def grade(sc: Scenario, run_dir: Path, condition: str, python: str, results_root: Path = RESULTS,
-          force: bool = False) -> dict:
+          force: bool = False, midpoints_root: Path = MIDPOINTS) -> dict:
     run_dir = run_dir.resolve()
     info_path = sibling(run_dir, ".condition.json")
     if not info_path.exists():
@@ -400,12 +530,20 @@ def grade(sc: Scenario, run_dir: Path, condition: str, python: str, results_root
     if out.exists() and not force:
         raise EvalError(f"{out} already exists (one run per condition); use --force to replace it")
 
-    acceptance = run_hidden_tests(run_dir, sc.dir / "acceptance", sc.kit, python, "hidden")
+    env_sha, secret_values = "", []
+    if sc.generate_env:
+        archive = midpoints_root / sc.id / "midpoint.zip"
+        if not archive.exists() or sha256_file(archive) != info["midpoint_sha256"]:
+            raise EvalError(f"{archive} is missing or is not the midpoint {run_dir} was prepared from")
+        env_sha, secret_values = frozen_env(sc, archive)
+    acceptance = run_hidden_tests(run_dir, sc.dir / "acceptance", sc.kit, python, "hidden", sc.runner,
+                                  _check_env(sc, env_sha, secret_values))
     result = {"scenario": sc.id, "title": sc.title, "condition": condition, "assistant": info["assistant"],
               "midpoint_sha256": info["midpoint_sha256"], "graded_at": now(),
               "git_head": git(run_dir, "rev-parse", "HEAD"),
               "acceptance": {k: acceptance[k] for k in ("passed", "total", "tests")},
-              "repo_tests": run_repo_tests(run_dir, python),
+              "repo_tests": run_repo_tests(run_dir, python, sc.runner),
+              "secret_scan": scan_memos_for_secrets(run_dir, secret_values),
               "rubric": {k: None for k in COMMON_RUBRIC + sc.rubric}}
     results_root.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
