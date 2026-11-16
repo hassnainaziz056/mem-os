@@ -53,8 +53,8 @@ class SemanticIndex:
         self.index.add(np.ascontiguousarray(vector, dtype=np.float32))
         self.memory_ids.append(memory_id)
 
-    def search(self, query: str, limit: int = 10):
-        """Return active memories ranked by semantic similarity."""
+    def search_with_scores(self, query: str, limit: int = 10):
+        """Return active memories with their semantic similarity scores."""
         if not query or not query.strip():
             raise ValueError("Query cannot be empty")
 
@@ -74,7 +74,7 @@ class SemanticIndex:
 
         results = []
 
-        for position in positions[0]:
+        for score, position in zip(scores[0], positions[0]):
             if position < 0:
                 continue
 
@@ -82,9 +82,16 @@ class SemanticIndex:
             memory = self.store.get_memory(memory_id)
 
             if memory is not None and memory["status"] == "active":
-                results.append(memory)
+                results.append((memory, float(score)))
 
                 if len(results) >= limit:
                     break
 
         return results
+
+    def search(self, query: str, limit: int = 10):
+        """Return active memories ranked by semantic similarity."""
+        return [
+            memory
+            for memory, score in self.search_with_scores(query, limit)
+        ]

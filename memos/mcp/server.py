@@ -37,7 +37,7 @@ def _fmt(rows) -> str:
 
 @mcp.tool()
 def save_memory(type: str, content: str, source: str = "assistant",
-                confidence: str = "confirmed", supersedes: int | None = None) -> str:
+                confidence: str | None = None, supersedes: int | None = None) -> str:
     """Save a project memory.
 
     type: decision | requirement | error | state_note (use add_task for tasks)
@@ -69,6 +69,31 @@ def search_memory(query: str, limit: int = 10) -> str:
     """Search active project memories related to a query."""
     return _fmt(store().search(query, limit))
 
+@mcp.tool()
+def suggest_supersedes(
+    content: str,
+    threshold: float = 0.85,
+    limit: int = 5,
+) -> str:
+    """Find existing decisions that a new decision may replace."""
+
+    clean, _ = redact(content)
+
+    suggestions = store().suggest_supersedes(
+        clean,
+        threshold,
+        limit,
+    )
+
+    if not suggestions:
+        return "No similar active decisions found."
+
+    return "\n".join(
+        f"[#{memory['id']}] "
+        f"Similarity: {score:.3f} | "
+        f"{memory['content']}"
+        for memory, score in suggestions
+    )
 
 @mcp.tool()
 def recent_events(limit: int = 20) -> str:

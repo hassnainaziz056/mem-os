@@ -1,4 +1,5 @@
 
+from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
@@ -162,3 +163,94 @@ def test_store_search_reflects_updated_memory_content(
     assert store.get_memory(memory_id)["content"] == (
         "Create the user interface"
     )
+
+
+def test_suggest_supersedes_returns_similar_decisions(
+    store, monkeypatch
+):
+    monkeypatch.setattr(
+        retrieval_index, "embed_texts", FakeModel().encode
+    )
+    monkeypatch.setattr(
+        retrieval_index, "embed_text", FakeModel().encode
+    )
+
+    old_id = store.add_memory(
+        "decision", "Use SQLite for the database", "developer"
+    )
+
+    suggestions = store.suggest_supersedes(
+        "Use SQLite for the database",
+        threshold=0.85,
+    )
+
+    suggested_ids = [
+        memory["id"] for memory, score in suggestions
+    ]
+
+    assert old_id in suggested_ids
+
+
+def test_suggest_supersedes_excludes_tasks_and_unrelated_decisions(
+    store, monkeypatch
+):
+    monkeypatch.setattr(
+        retrieval_index, "embed_texts", FakeModel().encode
+    )
+    monkeypatch.setattr(
+        retrieval_index, "embed_text", FakeModel().encode
+    )
+
+    task_id = store.add_memory(
+        "task", "Use SQLite for the database", "assistant"
+    )
+
+    unrelated_id = store.add_memory(
+        "decision", "Create the user interface", "developer"
+    )
+
+    suggestions = store.suggest_supersedes(
+        "Use SQLite for the database",
+        threshold=0.85,
+    )
+
+    suggested_ids = [
+        memory["id"] for memory, score in suggestions
+    ]
+
+    assert task_id not in suggested_ids
+    assert unrelated_id not in suggested_ids
+
+def test_search_ranks_newer_memories_higher(store, monkeypatch):
+    monkeypatch.setattr(
+        retrieval_index, "embed_texts", FakeModel().encode
+    )
+    monkeypatch.setattr(
+        retrieval_index, "embed_text", FakeModel().encode
+    )
+
+    old_id = store.add_memory(
+        "decision", "Use SQLite for the database", "developer"
+    )
+
+    new_id = store.add_memory(
+        "decision", "Use SQLite for the database", "developer"
+    )
+
+    old_timestamp = (
+        datetime.now(timezone.utc) - timedelta(days=90)
+    ).isoformat(timespec="seconds")
+
+    store.conn.execute(
+        "UPDATE memories SET created_at = ? WHERE id = ?",
+        (old_timestamp, old_id),
+    )
+    store.conn.commit()
+
+    results = store.search(
+        "Use SQLite for the database",
+        limit=2,
+    )
+
+    assert results[0]["id"] == new_id
+    assert results[1]["id"] == old_id

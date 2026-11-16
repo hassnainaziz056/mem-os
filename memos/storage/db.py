@@ -65,11 +65,21 @@ class Store:
         type: str,
         content: str,
         source: str,
-        confidence: str = "confirmed",
+        confidence: str | None = None,
         supersedes: int | None = None,
     ) -> int:
+
         if type not in MEMORY_TYPES:
             raise ValueError(f"type must be one of {sorted(MEMORY_TYPES)}")
+
+        # Automatically set confidence based on the memory source
+        if confidence is None:
+            confidence = (
+                "confirmed"
+                if source.strip().lower() == "developer"
+                else "likely"
+            )
+
         if confidence not in CONFIDENCE:
             raise ValueError(f"confidence must be one of {sorted(CONFIDENCE)}")
 
@@ -207,14 +217,68 @@ class Store:
 
 
     def search(self, query: str, limit: int = 10) -> list[sqlite3.Row]:
-        """Search active memories using semantic similarity."""
+        """Search active memories using similarity and recency."""
         if not query or not query.strip():
             raise ValueError("Query cannot be empty")
 
         if limit <= 0:
             return []
 
-        return self._get_semantic_index().search(query, limit)
+        results = self._get_semantic_index().search_with_scores(
+            query, self._get_semantic_index().index.ntotal
+        )
+
+        now = datetime.now(timezone.utc)
+        ranked = []
+
+        for memory, similarity in results:
+            created = datetime.fromisoformat(memory["created_at"])
+            age_days = max(
+                0,
+                (now - created).total_seconds() / 86400,
+            )
+
+            recency = 1 / (1 + age_days / 30)
+
+            final_score = (0.8 * similarity) + (0.2 * recency)
+            ranked.append((final_score, memory))
+
+        ranked.sort(key=lambda item: item[0], reverse=True)
+
+        return [memory for score, memory in ranked[:limit]]
+
+
+
+    def suggest_supersedes(
+        self,
+        content: str,
+        threshold: float = 0.85,
+        limit: int = 5,
+    ):
+        """Suggest older active decisions that a new decision may replace."""
+        if not content or not content.strip():
+            raise ValueError("Content cannot be empty")
+
+        if not 0 <= threshold <= 1:
+            raise ValueError("Threshold must be between 0 and 1")
+
+        if limit <= 0:
+            return []
+
+        index = self._get_semantic_index()
+        results = index.search_with_scores(content, index.index.ntotal)
+
+        suggestions = [
+            (memory, similarity)
+            for memory, similarity in results
+            if memory["type"] == "decision"
+            and similarity >= threshold
+        ]
+
+        suggestions.sort(key=lambda item: item[1], reverse=True)
+
+        return suggestions[:limit]
+
 
     # ---- events ---------------------------------------------------------
     def add_event(
