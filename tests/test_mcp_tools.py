@@ -6,7 +6,8 @@ from memos.mcp import server as s
 
 EXPECTED_TOOLS = {
     "save_memory", "add_task", "update_task", "supersede_memory",
-    "list_review", "resolve_review", "search_memory", "recent_events", "build_handoff",
+    "list_review", "resolve_review", "search_memory", "suggest_supersedes", "recent_events",
+    "build_handoff",
 }
 
 
@@ -126,7 +127,7 @@ def test_read_tools():
 
 # ---- over real MCP ------------------------------------------------------------------
 
-def test_all_nine_tools_over_stdio(tmp_path):
+def test_all_ten_tools_over_stdio(tmp_path):
     import sys
 
     import anyio

@@ -35,7 +35,7 @@ and text outside the MEM-OS block of an existing `CLAUDE.md` is never touched.
 **Claude Code:** run `claude` inside the project and approve the `mem-os` server the first time.
 `claude mcp list` should show `mem-os ... Connected`.
 
-**Cursor:** open the project folder, go to Settings > MCP (Tools & Integrations) and turn on `mem-os` (9 tools).
+**Cursor:** open the project folder, go to Settings > MCP (Tools & Integrations) and turn on `mem-os` (10 tools).
 
 Every memory records which assistant saved it: the label in the config, else the name the MCP client reports.
 
@@ -64,7 +64,7 @@ The REST API and the MCP tools use the same rules (`memos/service.py`) and the s
 | `memos/storage/`    | SQLite memories + events, supersede    | Hammad  | v0.1 working |
 | `memos/retrieval/`  | embeddings + vector search             | Hammad  | todo (keyword search for now) |
 | `memos/service.py`  | shared rules for MCP + REST            | Hasnain | working |
-| `memos/mcp/`        | MCP tools for assistants               | Hasnain | 9 tools |
+| `memos/mcp/`        | MCP tools for assistants               | Hasnain | 10 tools |
 | `memos/api/`        | REST API for the dashboard             | Hasnain | working |
 | `memos/integrations.py` | assistant rules, MCP configs, ChatGPT export | Hasnain | working |
 | `memos/security/`   | secret filter + validation             | Hasnain | 40/40 on test set |

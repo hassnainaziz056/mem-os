@@ -29,9 +29,11 @@ def _clean(content: str | None) -> ScanResult:
 
 
 def save_memory(store: Store, type: str, content: str, source: str = "assistant",
-                confidence: str = "confirmed", supersedes: int | None = None) -> SaveResult:
+                confidence: str | None = "confirmed", supersedes: int | None = None) -> SaveResult:
+    """confidence=None lets the store choose it from the source (developer -> confirmed, else likely)."""
     v.check_type(type)
-    v.check_confidence(confidence)
+    if confidence is not None:
+        v.check_confidence(confidence)
     source = v.check_source(source)
     res = _clean(content)
     dup = v.find_duplicate(store, type, res.clean)
