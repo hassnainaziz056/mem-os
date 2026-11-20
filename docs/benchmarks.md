@@ -31,3 +31,23 @@ Findings:
 - v2's decisions are on topic (86 to 100%) where v1's were mostly unrelated (12 to 28%) once its keyword filter matched nothing and it fell back to everything.
 - Neither version shows superseded, rejected or done memories. v2 also moves unconfirmed (needs_review) memories into their own clearly marked section.
 - Limitation: keyword ranking matched "script" in two deploy decisions for the database task. This is the case semantic retrieval (embeddings) should fix; re-run this benchmark after `memos/retrieval/rank` switches to embeddings.
+
+## Handoff Builder with embeddings (v3)
+Re-run: `python tests/handoff_benchmark.py` (same fake project and 1,500-token budget). v3 is v2 with `memos/retrieval/rank` switched to embeddings (all-MiniLM-L6-v2, cosine similarity, scores below 0.25 count as unrelated). Three reworded tasks were added that share few words with the memories they need.
+
+| Task | v1 on-topic | v2 (keywords) on-topic | v3 (embeddings) on-topic | v3 ~tokens |
+|------|-------------|------------------------|--------------------------|------------|
+| fix the auth login flow | 1/1 (100%) | 10/10 (100%) | 10/10 (100%) | 1,478 |
+| payments refund handling | 7/58 (12%) | 7/7 (100%) | 7/7 (100%) | 1,479 |
+| database migration script | 16/58 (28%) | 12/14 (86%) | 7/10 (70%) | 1,472 |
+| users cannot sign in after their session expires | 10/58 (17%) | 4/8 (50%) | 10/10 (100%) | 1,464 |
+| customers want their money back | 0/4 (0%) | 0/1 (0%) | 3/3 (100%) | 1,473 |
+| change the table schema and add an index | 5/5 (100%) | 4/4 (100%) | 5/5 (100%) | 1,465 |
+
+Findings:
+- Reworded tasks are where embeddings matter: v3 is 100% on topic for all three, where keywords got 50%, 0% and 100% (for "money back", keywords found no payment decision at all).
+- On tasks that reuse the memories' own words, v3 equals v2, except "database migration script" (70% vs 86%). Embeddings still rate the deploy "rollback script" decisions as close (0.30-0.33), and drop some database decisions (e.g. "users table index") below the 0.25 cutoff. So embeddings did not fix the "script" false match from Day 6.
+- A hybrid (higher of keyword and embedding score) was tried and dropped: 80% on the database task but only 71% and 75% on two reworded tasks.
+- Size, budget and stale memories are unchanged: every v3 brief stays under 1,500 tokens and shows 0 stale memories.
+- Caveat: the fake project's memories are templated and start with their area name ("database: ..."), which favours keyword matching. Real repositories in the 8 evaluation scenarios are the fairer test.
+- If sentence-transformers or the model is unavailable, `rank` falls back to keyword ranking (v2 behaviour).

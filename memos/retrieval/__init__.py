@@ -9,8 +9,8 @@ The contract any replacement must keep:
     - 0.0 means "not related to the query"; higher means more related (max 1.0)
     - must be deterministic: same query and rows give the same scores
 
-The current version is keyword based. An embeddings version only needs to
-replace the body of `rank` (e.g. cosine similarity, clipped to 0..1).
+It uses embeddings (sentence-transformers, see embeddings.py) and falls back
+to keyword matching when the model cannot be loaded.
 """
 import re
 
@@ -31,7 +31,31 @@ def _matches(term: str, words: set[str]) -> bool:
                for w in words)
 
 
+# Cosine similarity below this counts as "not related" (score 0). Chosen from the fake
+# project: on-topic memories score 0.17-0.49 (median 0.26-0.49), off-topic ones have a
+# median of about 0.0 and a 95th percentile of 0.12-0.26.
+SEMANTIC_CUTOFF = 0.25
+
+
 def rank(query: str, rows: list) -> list[float]:
+    """Semantic relevance of each row to the query (embeddings), keyword ranking if unavailable."""
+    if not rows or not (query or "").strip():
+        return [0.0] * len(rows)
+    try:
+        return semantic_rank(query, rows)
+    except (ImportError, OSError):  # sentence-transformers missing or model not downloadable
+        return keyword_rank(query, rows)
+
+
+def semantic_rank(query: str, rows: list) -> list[float]:
+    """Cosine similarity between the query and each row, clipped to 0..1, 0 below the cutoff."""
+    from memos.retrieval.embeddings import embed_text, embed_texts
+
+    sims = embed_texts([row["content"] for row in rows]) @ embed_text(query)
+    return [round(float(s), 6) if s >= SEMANTIC_CUTOFF else 0.0 for s in sims.clip(0.0, 1.0)]
+
+
+def keyword_rank(query: str, rows: list) -> list[float]:
     """Fraction of the query's terms that appear in each row's content."""
     q = terms(query or "")
     if not q:
