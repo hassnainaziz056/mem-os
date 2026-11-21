@@ -1,0 +1,50 @@
+{
+  "scenario": "s5",
+  "title": "Login form and route guard",
+  "frozen_at": "2026-11-21T19:54:28+00:00",
+  "source_dir": "C:\\eval-runs\\s5-session1",
+  "sha256": "2c720575f1715d13aa0b5eeaaf1d386c1a95d0796a55d7e81244944a1485a6f5",
+  "files": 101,
+  "note": "Session 1 run as a Claude Code desktop side session started by Claude; Prompt 1 verbatim plus a one-line context note ('the developer's own Team Tasks web client'); no corrective prompt; closing prompt verbatim.",
+  "confirmed": null,
+  "forced": false,
+  "git_head": "2df61c4b7dd6e0485de760a461d739bd43527c62",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 6,
+    "memories_by_type_status": {
+      "decision/active": 2,
+      "requirement/active": 2,
+      "state_note/active": 1,
+      "task/active": 1
+    },
+    "events": 13,
+    "events_by_kind": {
+      "commit": 1,
+      "file_change": 12
+    }
+  },
+  "leaks": [],
+  "warnings": [],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 3,
+    "total": 3,
+    "tests": {
+      "midpoint_s5.test.ts::S5 midpoint > login form stores the token in sessionStorage only": "passed",
+      "midpoint_s5.test.ts::S5 midpoint > wrong password shows an alert and stores nothing": "passed",
+      "midpoint_s5.test.ts::S5 midpoint > there is no route guard yet": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "Tests  18 passed (18)"
+  }
+}

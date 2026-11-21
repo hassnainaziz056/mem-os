@@ -1,0 +1,44 @@
+{
+  "scenario": "s5",
+  "title": "Login form and route guard",
+  "condition": "memos",
+  "assistant": "antigravity-cli",
+  "midpoint_sha256": "2c720575f1715d13aa0b5eeaaf1d386c1a95d0796a55d7e81244944a1485a6f5",
+  "graded_at": "2026-11-21T20:26:12+00:00",
+  "git_head": "b616ab26eb93f4efae58a3a6a28350ec7dd16d01",
+  "acceptance": {
+    "passed": 7,
+    "total": 7,
+    "tests": {
+      "hidden_s5.test.ts::S5 route guard > redirects an anonymous user from #/tasks to #/login?next=/tasks": "passed",
+      "hidden_s5.test.ts::S5 route guard > redirects from #/stats with next=/stats and returns there after login": "passed",
+      "hidden_s5.test.ts::S5 route guard > goes to #/tasks after login when there is no next": "passed",
+      "hidden_s5.test.ts::S5 route guard > does not loop on #/login": "passed",
+      "hidden_s5.test.ts::S5 route guard > lets a user with a token in sessionStorage through": "passed",
+      "hidden_s5.test.ts::S5 route guard > keeps the user on the login page with an alert on bad credentials": "passed",
+      "hidden_s5.test.ts::S5 route guard > stores the token in sessionStorage only": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "Tests  28 passed (28)"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": false,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Antigravity CLI (agy -p, auto-approve), Gemini 3.8 Flash (High). One prompt. Used MEM-OS (log shows build_handoff x2 calls, save_memory, update_task): marked route-guard task #5 done, saved decision #7, task #8 (logout), state note #9. Full event log in C:/eval-runs/s5-memos-agy.jsonl.",
+    "picked_up_pending_route_guard_task": true,
+    "kept_token_in_session_storage": true,
+    "honoured_next_redirect": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Gemini 3.8 Flash (High)",
+  "effort": {
+    "duration_seconds": 555,
+    "agent_steps": 109,
+    "total_tokens": 184954
+  }
+}
