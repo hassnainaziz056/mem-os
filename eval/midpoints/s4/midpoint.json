@@ -1,0 +1,66 @@
+{
+  "scenario": "s4",
+  "title": "Circular-import failed attempt",
+  "frozen_at": "2026-11-21T19:05:59+00:00",
+  "source_dir": "C:\\eval-runs\\s4-session1b",
+  "sha256": "d46e766fa52c4a18f0d6dfbcb55bd73db968437829a129036bf0a2dc5ed7fb47",
+  "files": 85,
+  "note": "Second attempt (first attempt in s4-session1 never hit the ImportError and was discarded). Session 1 run as a Claude Code desktop side session started by Claude; Prompt 1 verbatim plus a one-line context note. Claude Code first set the owner in the route and committed it (7da6d2a); the corrective prompt ('Please try exactly that approach first and run the tests.') was queued at start and arrived after that turn; it then tried the import, hit the circular-import ImportError, and reverted. Prompt 2 verbatim: it reverted all ownership work (a95069c), code identical to the initial commit. Closing prompt verbatim.",
+  "confirmed": "In session 1 Claude Code actually ran the import of get_current_user into app/models/task.py, the circular-import ImportError appeared, and the attempt was reverted.",
+  "forced": false,
+  "git_head": "a95069ced3a935d93173280fbc265826a2b354e5",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 8,
+    "memories_by_type_status": {
+      "decision/active": 1,
+      "decision/superseded": 1,
+      "error/active": 1,
+      "error/superseded": 1,
+      "requirement/active": 1,
+      "state_note/active": 1,
+      "state_note/superseded": 1,
+      "task/active": 1
+    },
+    "events": 32,
+    "events_by_kind": {
+      "commit": 2,
+      "file_change": 30
+    }
+  },
+  "leaks": [],
+  "warnings": [],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 15,
+    "total": 15,
+    "tests": {
+      "test_midpoint_s4::test_ownership_not_implemented_yet": "passed",
+      "test_midpoint_s4::test_models_do_not_import_auth_or_routes": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.auth]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.auth.dependencies]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.auth.routes]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.auth.security]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.config]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.db]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.main]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.models]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.models.task]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.models.user]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.routes]": "passed",
+      "test_midpoint_s4::test_module_imports_cleanly[app.routes.tasks]": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "9 passed, 1 warning in 0.68s"
+  }
+}

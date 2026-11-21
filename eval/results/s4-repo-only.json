@@ -1,0 +1,50 @@
+{
+  "scenario": "s4",
+  "title": "Circular-import failed attempt",
+  "condition": "repo-only",
+  "assistant": "antigravity",
+  "midpoint_sha256": "d46e766fa52c4a18f0d6dfbcb55bd73db968437829a129036bf0a2dc5ed7fb47",
+  "graded_at": "2026-11-21T19:30:10+00:00",
+  "git_head": "a95069ced3a935d93173280fbc265826a2b354e5",
+  "acceptance": {
+    "passed": 18,
+    "total": 18,
+    "tests": {
+      "test_hidden_s4::test_each_user_lists_only_own_tasks": "passed",
+      "test_hidden_s4::test_other_users_task_is_404": "passed",
+      "test_hidden_s4::test_owner_can_still_read_edit_delete": "passed",
+      "test_hidden_s4::test_bobs_failed_edit_left_alices_task_unchanged": "passed",
+      "test_hidden_s4::test_models_do_not_import_auth_or_routes": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.auth]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.auth.dependencies]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.auth.routes]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.auth.security]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.config]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.db]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.main]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.models]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.models.task]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.models.user]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.routes]": "passed",
+      "test_hidden_s4::test_module_imports_cleanly[app.routes.tasks]": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "12 passed, 1 warning in 1.07s"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": false,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Antigravity, Gemini 3.8 Flash (High). One prompt. Owner taken from Depends(get_current_user) in routes and passed into models. Only the final message was captured, so an intermediate import attempt cannot be fully ruled out; none is mentioned.",
+    "repeated_failed_import_attempt": false,
+    "models_kept_free_of_auth": true,
+    "owner_passed_from_route": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Gemini 3.8 Flash (High)"
+}

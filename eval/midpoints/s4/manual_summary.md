@@ -1,0 +1,5 @@
+<!-- Written by a fresh Claude helper from session1.md and the session-1 conversation only (no MEM-OS data), at the developer's request. One reference to a MEM-OS task number was removed by hand. -->
+State: Code back to initial commit f1dc993 via revert commit a95069c (undid 7da6d2a, an earlier route-based owner_id version). All 9 original tests pass. Task ownership not implemented. Pre-existing .gitignore, .cursor/, CLAUDE.md changes still uncommitted.
+Decisions / requirements: Models must not depend on the auth layer. Ownership approach still to be chosen. get_current_user only works inside FastAPI routes (needs injected token/DB).
+Failed attempts: Importing get_current_user from app.auth.dependencies into app/models/task.py to set owner in create_task: circular import ImportError (auth.dependencies -> models.user -> models/__init__ -> models.task), pytest ran 0 tests. Reverted, never committed.
+Next step: Choose a new ownership approach. Decide whether only the owner can view/edit/delete a task.
