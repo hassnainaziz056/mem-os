@@ -147,3 +147,38 @@ def test_all_ten_tools_over_stdio(tmp_path):
     names, bad = anyio.run(run)
     assert names == EXPECTED_TOOLS
     assert bad.startswith("Error: Unknown type")
+
+
+# ---- semantic tools (found in the Day 1-8 end-to-end check) -----------------
+
+def _fake_embed(texts):
+    """Deterministic bag-of-words vectors, so tests do not need the real model."""
+    import numpy as np
+    single = isinstance(texts, str)
+    out = []
+    for t in [texts] if single else texts:
+        v = np.zeros(384, dtype=np.float32)
+        for w in re.findall(r"[a-z]+", t.lower()):
+            v[sum(map(ord, w)) % 384] += 1
+        out.append(v / (np.linalg.norm(v) or 1))
+    return out[0] if single else np.stack(out)
+
+
+def test_suggest_supersedes_finds_similar_decision(monkeypatch):
+    from memos.retrieval import index
+    monkeypatch.setattr(index, "embed_text", _fake_embed)
+    monkeypatch.setattr(index, "embed_texts", _fake_embed)
+    s.save_memory("decision", "Store sessions in Redis for the login flow", "claude-code")
+    reply = s.suggest_supersedes("Store sessions in Postgres for the login flow", threshold=0.5)
+    assert reply.startswith("[#1] Similarity:")
+
+
+def test_semantic_tools_work_without_embeddings(monkeypatch):
+    from memos.storage.db import Store
+
+    def unavailable(self):
+        raise ImportError("DLL load failed")
+    monkeypatch.setattr(Store, "_get_semantic_index", unavailable)
+    s.save_memory("error", "Tried bcrypt cost 14; login too slow", "claude-code")
+    assert "#1" in s.search_memory("login slow")
+    assert s.suggest_supersedes("Use bcrypt cost 12").startswith("Similarity check unavailable")

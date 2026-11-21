@@ -13,6 +13,7 @@ from memos import service
 from memos.handoff.builder import DEFAULT_MAX_TOKENS
 from memos.handoff.builder import build_handoff as _build_handoff
 from memos.security import validation as v
+from memos.security.secrets import redact
 from memos.storage.db import Store
 
 mcp = MCPServer(
@@ -163,11 +164,15 @@ def suggest_supersedes(
 
     clean, _ = redact(content)
 
-    suggestions = store().suggest_supersedes(
-        clean,
-        threshold,
-        limit,
-    )
+    try:
+        suggestions = store().suggest_supersedes(
+            clean,
+            threshold,
+            limit,
+        )
+    except (ImportError, OSError):  # embeddings unavailable (e.g. a DLL blocked by Windows)
+        return ("Similarity check unavailable: the embedding model could not be loaded. "
+                "Use search_memory to find the older decision instead.")
 
     if not suggestions:
         return "No similar active decisions found."

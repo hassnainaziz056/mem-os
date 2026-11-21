@@ -229,8 +229,13 @@ class Store:
         if limit <= 0:
             return []
 
-        results = self._get_semantic_index().search_with_scores(
-            query, self._get_semantic_index().index.ntotal
+        try:
+            index = self._get_semantic_index()
+        except (ImportError, OSError):  # embeddings unavailable (e.g. a DLL blocked by Windows)
+            return self._keyword_search(query, limit)
+
+        results = index.search_with_scores(
+            query, index.index.ntotal
         )
 
         now = datetime.now(timezone.utc)
@@ -253,6 +258,15 @@ class Store:
         return [memory for score, memory in ranked[:limit]]
 
 
+
+    def _keyword_search(self, query: str, limit: int) -> list[sqlite3.Row]:
+        """Fallback when embeddings cannot be loaded: keyword ranking, best first."""
+        from memos.retrieval import keyword_rank
+
+        rows = self.list_memories()
+        scored = [(s, r) for s, r in zip(keyword_rank(query, rows), rows) if s > 0]
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [r for _, r in scored[:limit]]
 
     def suggest_supersedes(
         self,
