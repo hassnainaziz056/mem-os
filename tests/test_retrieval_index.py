@@ -254,3 +254,65 @@ def test_search_ranks_newer_memories_higher(store, monkeypatch):
 
     assert results[0]["id"] == new_id
     assert results[1]["id"] == old_id
+
+
+def test_store_search_returns_empty_for_empty_database(
+    store, monkeypatch
+):
+    monkeypatch.setattr(
+        retrieval_index, "embed_texts", FakeModel().encode
+    )
+    monkeypatch.setattr(
+        retrieval_index, "embed_text", FakeModel().encode
+    )
+
+    results = store.search("Find project memories")
+
+    assert results == []
+
+
+def test_store_search_with_single_memory(store, monkeypatch):
+    monkeypatch.setattr(
+        retrieval_index, "embed_texts", FakeModel().encode
+    )
+    monkeypatch.setattr(
+        retrieval_index, "embed_text", FakeModel().encode
+    )
+
+    memory_id = store.add_memory(
+        "decision",
+        "Use SQLite for the project database",
+        "developer",
+    )
+
+    results = store.search("SQLite database", limit=5)
+
+    assert len(results) == 1
+    assert results[0]["id"] == memory_id
+
+
+def test_store_search_with_1000_memories(store, monkeypatch):
+    monkeypatch.setattr(
+        retrieval_index, "embed_texts", FakeModel().encode
+    )
+    monkeypatch.setattr(
+        retrieval_index, "embed_text", FakeModel().encode
+    )
+
+    for number in range(1000):
+        store.add_memory(
+            "decision",
+            f"Project memory number {number}",
+            "developer",
+        )
+
+    target_id = store.add_memory(
+        "decision",
+        "Use SQLite for the project database",
+        "developer",
+    )
+
+    results = store.search("SQLite database", limit=5)
+
+    assert len(results) == 5
+    assert target_id in [memory["id"] for memory in results]
