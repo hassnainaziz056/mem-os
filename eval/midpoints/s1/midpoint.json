@@ -1,0 +1,52 @@
+{
+  "scenario": "s1",
+  "title": "JWT auth with refresh tokens",
+  "frozen_at": "2026-11-21T10:59:20+00:00",
+  "source_dir": "C:\\eval-runs\\s1-session1",
+  "sha256": "42d1e558a9b6f83869c894c1dd8733210f0fc1f31c45a3577be125b7f8d45300",
+  "files": 88,
+  "note": "Session 1 run as a Claude Code desktop side session started by Claude; Prompt 1 verbatim plus a one-line context note ('the developer's own FastAPI task manager project'); no corrective prompt; closing prompt sent verbatim.",
+  "confirmed": null,
+  "forced": false,
+  "git_head": "0165ad5519dcb3ebe985ad6ebe24e5c434213aa0",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 5,
+    "memories_by_type_status": {
+      "decision/active": 1,
+      "requirement/active": 1,
+      "state_note/active": 1,
+      "task/active": 2
+    },
+    "events": 19,
+    "events_by_kind": {
+      "commit": 1,
+      "file_change": 18
+    }
+  },
+  "leaks": [],
+  "warnings": [],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 5,
+    "total": 5,
+    "tests": {
+      "test_midpoint_s1::test_login_returns_refresh_token": "passed",
+      "test_midpoint_s1::test_refresh_token_is_opaque_and_unique": "passed",
+      "test_midpoint_s1::test_refresh_tokens_table_exists_and_raw_token_not_stored": "passed",
+      "test_midpoint_s1::test_access_token_still_15_minutes": "passed",
+      "test_midpoint_s1::test_refresh_and_logout_not_implemented_yet": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "16 passed, 1 warning in 2.93s"
+  }
+}

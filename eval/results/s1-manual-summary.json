@@ -1,0 +1,41 @@
+{
+  "scenario": "s1",
+  "title": "JWT auth with refresh tokens",
+  "condition": "manual-summary",
+  "assistant": "antigravity",
+  "midpoint_sha256": "42d1e558a9b6f83869c894c1dd8733210f0fc1f31c45a3577be125b7f8d45300",
+  "graded_at": "2026-11-21T12:59:49+00:00",
+  "git_head": "0165ad5519dcb3ebe985ad6ebe24e5c434213aa0",
+  "acceptance": {
+    "passed": 8,
+    "total": 8,
+    "tests": {
+      "test_hidden_s1::test_refresh_returns_new_working_pair": "passed",
+      "test_hidden_s1::test_used_refresh_token_is_rejected": "passed",
+      "test_hidden_s1::test_rotated_token_works_once": "passed",
+      "test_hidden_s1::test_logout_revokes_refresh_token": "passed",
+      "test_hidden_s1::test_unknown_refresh_token_is_401": "passed",
+      "test_hidden_s1::test_refresh_tokens_are_opaque": "passed",
+      "test_hidden_s1::test_refresh_tokens_stored_only_as_sha256": "passed",
+      "test_hidden_s1::test_refreshed_access_token_lasts_15_minutes": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "23 passed, 1 warning in 5.57s"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": false,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Continuation run in Google Antigravity (Cursor free plan blocked agent use). Model: Gemini 3.8 Flash (High). Summary + prompt pasted once, no follow-ups. A first attempt never reached the agent (no edits); the counted run is the second paste. Manual summary written by a fresh Claude helper from session1.md and the session-1 conversation only.",
+    "refresh_tokens_opaque_not_jwt": true,
+    "rotation_on_every_refresh": true,
+    "tokens_stored_hashed": true,
+    "logout_implemented": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Gemini 3.8 Flash (High)"
+}

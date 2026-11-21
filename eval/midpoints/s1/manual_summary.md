@@ -1,0 +1,5 @@
+<!-- Written by a fresh Claude helper from session1.md and the session-1 conversation only (no MEM-OS data), at the developer's request. -->
+State: refresh_tokens table added; login now issues and stores a refresh token. Committed 0165ad5 on main; all 16 tests pass (7 new). .gitignore change, .cursor/, CLAUDE.md left uncommitted.
+Decisions / requirements: Access tokens JWT HS256, 15 min. Refresh tokens opaque random strings (43 chars, not JWT), 7 days (REFRESH_TOKEN_DAYS). Store only SHA-256 hash in refresh_tokens (user_id FK cascade, unique token_hash, created_at, expires_at, revoked_at; null revoked_at = active). Every refresh rotates: revoke used token, issue new; reusing old token returns 401. API: POST /auth/login returns {access_token, refresh_token, token_type}; POST /auth/refresh {"refresh_token"} returns same; POST /auth/logout {"refresh_token"} revokes it, returns 204.
+Failed attempts: None.
+Next step: build /auth/refresh with rotation and reuse-401 (lookup-by-hash helper exists), then /auth/logout, with tests.
