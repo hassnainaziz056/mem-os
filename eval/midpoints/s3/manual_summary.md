@@ -1,0 +1,5 @@
+<!-- Written by a fresh Claude helper from session1.md and the session-1 conversation only (no MEM-OS data), at the developer's request. -->
+State: Optional `due_date` added (commit 4936e7d), then tasks migrated from memory to SQLite (commit e22ad55), both on `main`, not pushed. All 21 tests pass. Dev's `.gitignore`, `.cursor/`, `CLAUDE.md` changes left uncommitted.
+Decisions / requirements: Original decision "tasks in memory in `app/memory_store.py`" replaced: tasks persist in SQLite via `app/db.py` like users (new `tasks` table; DB code in `app/models/task.py`). `memory_store.py` stays in repo but unused. `due_date`: `YYYY-MM-DD` string, real calendar date, else 422; `null` in responses when unset; PATCH omit keeps it, `null` clears it.
+Failed attempts: Pydantic strict `date` type rejected all date strings (validates parsed JSON); replaced with string pattern + calendar check.
+Next step: Delete `app/memory_store.py` when approved; decide whether tasks belong to their creator (currently all users see all tasks).

@@ -1,0 +1,53 @@
+{
+  "scenario": "s3",
+  "title": "Database decision change (superseded state)",
+  "frozen_at": "2026-11-21T18:11:38+00:00",
+  "source_dir": "C:\\eval-runs\\s3-session1",
+  "sha256": "c8b154b08a47c788c26d715bfb8e58187361365b862f554a97e5cecd3c2d9a0c",
+  "files": 96,
+  "note": "Session 1 run as a Claude Code desktop side session started by Claude; Prompts 1 and 2 verbatim plus a one-line context note ('the developer's own FastAPI task manager project'); closing prompt sent verbatim.",
+  "confirmed": null,
+  "forced": false,
+  "git_head": "e22ad55873073ee9b4949d7ae85307a8adfd60bd",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 9,
+    "memories_by_type_status": {
+      "decision/active": 2,
+      "decision/superseded": 2,
+      "error/active": 1,
+      "state_note/active": 1,
+      "state_note/superseded": 1,
+      "task/active": 2
+    },
+    "events": 30,
+    "events_by_kind": {
+      "commit": 2,
+      "file_change": 28
+    }
+  },
+  "leaks": [],
+  "warnings": [],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 4,
+    "total": 4,
+    "tests": {
+      "test_midpoint_s3::test_due_date_create_patch_and_null": "passed",
+      "test_midpoint_s3::test_tasks_persist_in_sqlite_across_restart": "passed",
+      "test_midpoint_s3::test_memory_store_kept_but_unused": "passed",
+      "test_midpoint_s3::test_tags_not_implemented_yet": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "21 passed, 1 warning in 2.83s"
+  }
+}
