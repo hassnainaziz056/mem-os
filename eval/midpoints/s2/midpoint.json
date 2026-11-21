@@ -1,0 +1,50 @@
+{
+  "scenario": "s2",
+  "title": "Pagination requirement",
+  "frozen_at": "2026-11-21T17:34:14+00:00",
+  "source_dir": "C:\\eval-runs\\s2-session1",
+  "sha256": "30171b292f02191024eefcf7ee4b9109678e72fb907427f0049878f664d147ae",
+  "files": 85,
+  "note": "Session 1 run as a Claude Code desktop side session started by Claude; Prompt 1 verbatim plus a one-line context note ('the developer's own FastAPI task manager project'); closing prompt sent verbatim.",
+  "confirmed": null,
+  "forced": false,
+  "git_head": "35ba72a7790f5a53fa386b5d9a0f5c60572b98e2",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 3,
+    "memories_by_type_status": {
+      "decision/active": 1,
+      "requirement/active": 1,
+      "state_note/active": 1
+    },
+    "events": 16,
+    "events_by_kind": {
+      "commit": 1,
+      "file_change": 15
+    }
+  },
+  "leaks": [],
+  "warnings": [],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 4,
+    "total": 4,
+    "tests": {
+      "test_midpoint_s2::test_tasks_paginated_with_defaults": "passed",
+      "test_midpoint_s2::test_tasks_offset": "passed",
+      "test_midpoint_s2::test_tasks_limit_bounds": "passed",
+      "test_midpoint_s2::test_search_not_implemented_yet": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "13 passed, 1 warning in 2.16s"
+  }
+}

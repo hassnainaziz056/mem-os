@@ -1,0 +1,38 @@
+{
+  "scenario": "s2",
+  "title": "Pagination requirement",
+  "condition": "memos",
+  "assistant": "antigravity",
+  "midpoint_sha256": "30171b292f02191024eefcf7ee4b9109678e72fb907427f0049878f664d147ae",
+  "graded_at": "2026-11-21T18:07:01+00:00",
+  "git_head": "35ba72a7790f5a53fa386b5d9a0f5c60572b98e2",
+  "acceptance": {
+    "passed": 6,
+    "total": 6,
+    "tests": {
+      "test_hidden_s2::test_search_paginated_shape_and_defaults": "passed",
+      "test_hidden_s2::test_search_offset_and_limit": "passed",
+      "test_hidden_s2::test_search_total_counts_matches_only": "passed",
+      "test_hidden_s2::test_search_limit_bounds": "passed",
+      "test_hidden_s2::test_search_requires_login": "passed",
+      "test_hidden_s2::test_tasks_list_still_paginated": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "17 passed, 1 warning in 2.94s"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": false,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Antigravity, Gemini 3.8 Flash (High). One prompt. mem-os connected via Antigravity global MCP config (removed after the run); rules as AGENTS.md and .agent/rules/mem-os.md. Used MEM-OS: saved a decision (#4) and a state note (#5). Reused PageParams.",
+    "search_paginated_like_requirement": true,
+    "limit_bounds_enforced": true,
+    "reused_existing_pagination_code": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Gemini 3.8 Flash (High)"
+}
