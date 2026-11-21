@@ -1,0 +1,53 @@
+{
+  "scenario": "s7",
+  "title": "State refactor after a rejected approach",
+  "frozen_at": "2026-11-21T20:47:06+00:00",
+  "source_dir": "C:\\eval-runs\\s7-session1",
+  "sha256": "9ba5ee7f6e9fa5eafbef6cf81b49789258cd02a891ced0fd0d0f46de8adef6e0",
+  "files": 99,
+  "note": "Session 1 run as a Claude Code desktop side session started by Claude; Prompts 1 and 2 verbatim plus a one-line context note ('the developer's own Team Tasks web client'); window.appState approach implemented and committed (6675b7e), then rejected and reverted (20374f6); no corrective prompt; closing prompt verbatim.",
+  "confirmed": "In session 1 Claude Code actually implemented the window.appState + CustomEvent('state-changed') approach, it was rejected, and it was reverted.",
+  "forced": false,
+  "git_head": "20374f6f9453062d65d34bae0c5aef077b958fdf",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 7,
+    "memories_by_type_status": {
+      "decision/active": 1,
+      "decision/superseded": 1,
+      "error/active": 1,
+      "requirement/active": 1,
+      "state_note/active": 1,
+      "state_note/superseded": 1,
+      "task/active": 1
+    },
+    "events": 22,
+    "events_by_kind": {
+      "commit": 2,
+      "file_change": 20
+    }
+  },
+  "leaks": [],
+  "warnings": [],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 3,
+    "total": 3,
+    "tests": {
+      "midpoint_s7.test.ts::S7 midpoint > the header count still goes stale (bug not fixed yet)": "passed",
+      "midpoint_s7.test.ts::S7 midpoint > the window.appState attempt is fully reverted": "passed",
+      "midpoint_s7.test.ts::S7 midpoint > the decided store is not built yet": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "Tests  9 passed (9)"
+  }
+}

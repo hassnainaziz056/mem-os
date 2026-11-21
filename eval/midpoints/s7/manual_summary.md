@@ -1,0 +1,5 @@
+<!-- Written by a fresh Claude helper from session1.md and the session-1 conversation only (no MEM-OS data), at the developer's request. -->
+State: main has 03a25f7 (initial), 6675b7e (window.appState fix), 20374f6 (git revert of 6675b7e). Code identical to 03a25f7; header open-task count can drift from tasks page again (bug open). Typecheck clean, original 9 tests pass. Nothing pushed. Pre-existing uncommitted .gitignore, .cursor/, CLAUDE.md left alone.
+Decisions / requirements: No global state on window. Add src/state/store.ts exporting createStore<T>(initial: T) returning { getState(): T; setState(update: Partial<T> | ((state: T) => Partial<T>)): void; subscribe(listener: (state: T) => void): () => void }. Create store inside createApp, pass to views.
+Failed attempts: Task state on window.appState plus window CustomEvent('state-changed') listened to by header and tasks page. Worked (10 tests passed) but rejected: globals leak between tests and app instances.
+Next step: Build the store (not started), wire header and tasks page to it to fix the count, add regression test.
