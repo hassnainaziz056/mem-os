@@ -1,0 +1,43 @@
+{
+  "scenario": "s6",
+  "title": "API client update after an endpoint rename",
+  "condition": "memos",
+  "assistant": "antigravity-cli",
+  "midpoint_sha256": "2a95d8210797d716e430cc07e35957bff52c8c4fe11ada1d7925b77bb4e9773e",
+  "graded_at": "2026-11-21T20:42:18+00:00",
+  "git_head": "6fdcd06937f3968962d58b33a2d70bb36e01d974",
+  "acceptance": {
+    "passed": 7,
+    "total": 7,
+    "tests": {
+      "hidden_s6.test.ts::S6 client on the v2 contract > lists tasks with their done state": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > creates a task": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > completes a task": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > deletes a task": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > stats shows the number of done tasks": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > the repo mock still implements only the v2 contract": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > no old endpoint or field names remain in src/": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "Tests  9 passed (9)"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": false,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Antigravity CLI (agy -p, auto-approve), Gemini 3.8 Flash (High). One prompt. Used MEM-OS (log: build_handoff, save_memory, update_task): marked task #3 done, saved decision #5 'migrated client Task type and views from completed to done, removing listTasks mapping', which superseded session 1's temporary mapping decision #2, and state note #6. Only run with no old names left in src/ (7/7). Full log in C:/eval-runs/s6-memos-agy.jsonl.",
+    "found_cause_from_recent_changes": true,
+    "kept_mock_on_new_contract": true,
+    "fixed_stats_direct_call": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Gemini 3.8 Flash (High)",
+  "effort": {
+    "duration_seconds": 224,
+    "total_tokens": 98732
+  }
+}

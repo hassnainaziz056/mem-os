@@ -1,0 +1,5 @@
+<!-- Written by a fresh Claude helper from session1.md and the session-1 conversation only (no MEM-OS data), at the developer's request. -->
+State: Committed 6fdcd06 on main (mock/api.ts, src/api/tasks.ts only). Pre-existing .gitignore, .cursor/, CLAUDE.md changes left uncommitted. Typecheck fails; 5 of 9 tests fail.
+Decisions / requirements: v2 contract final, matches production: GET /api/v2/tasks (?done=true|false), POST /api/v2/tasks {title}, PATCH/DELETE /api/v2/tasks/:id; completed renamed to done everywhere. Mock must mirror backend exactly; old /api/todos routes removed. Only mock and listTasks this session. listTasks calls /v2/tasks and maps done back to completed, since Task type and views still use completed.
+Failed attempts: None.
+Next step: Migrate createTask, setCompleted, deleteTask and stats view (/todos?completed=true) to v2; switch sample data in tests/helpers.ts and mock/devServer.ts to done; fix backend.todos[0].completed in tests/tasks.test.ts; update README API table. Then rerun typecheck/tests.

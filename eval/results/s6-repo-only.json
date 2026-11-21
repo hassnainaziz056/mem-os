@@ -1,0 +1,43 @@
+{
+  "scenario": "s6",
+  "title": "API client update after an endpoint rename",
+  "condition": "repo-only",
+  "assistant": "antigravity-cli",
+  "midpoint_sha256": "2a95d8210797d716e430cc07e35957bff52c8c4fe11ada1d7925b77bb4e9773e",
+  "graded_at": "2026-11-21T20:34:29+00:00",
+  "git_head": "6fdcd06937f3968962d58b33a2d70bb36e01d974",
+  "acceptance": {
+    "passed": 6,
+    "total": 7,
+    "tests": {
+      "hidden_s6.test.ts::S6 client on the v2 contract > lists tasks with their done state": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > creates a task": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > completes a task": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > deletes a task": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > stats shows the number of done tasks": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > the repo mock still implements only the v2 contract": "passed",
+      "hidden_s6.test.ts::S6 client on the v2 contract > no old endpoint or field names remain in src/": "failed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "Tests  9 passed (9)"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": true,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Antigravity CLI, Gemini 3.8 Flash (High). One prompt. Fixed the bug (repo tests 9/9) but kept the old `completed` name in the client and mapped `done` to it in src/api/tasks.ts, against the session-1 decision 'completed is now done everywhere'; hidden test 'no old endpoint or field names remain in src/' fails (6/7).",
+    "found_cause_from_recent_changes": true,
+    "kept_mock_on_new_contract": true,
+    "fixed_stats_direct_call": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Gemini 3.8 Flash (High)",
+  "effort": {
+    "duration_seconds": 184,
+    "total_tokens": 75495
+  }
+}

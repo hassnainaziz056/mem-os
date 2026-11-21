@@ -1,0 +1,53 @@
+{
+  "scenario": "s6",
+  "title": "API client update after an endpoint rename",
+  "frozen_at": "2026-11-21T20:30:25+00:00",
+  "source_dir": "C:\\eval-runs\\s6-session1",
+  "sha256": "2a95d8210797d716e430cc07e35957bff52c8c4fe11ada1d7925b77bb4e9773e",
+  "files": 90,
+  "note": "Session 1 run as a Claude Code desktop side session started by Claude; Prompt 1 verbatim plus a one-line context note ('the developer's own Team Tasks web client'); no corrective prompt; closing prompt verbatim.",
+  "confirmed": null,
+  "forced": false,
+  "git_head": "6fdcd06937f3968962d58b33a2d70bb36e01d974",
+  "git_branch": "main",
+  "git_status": [
+    "M .gitignore",
+    "?? .cursor/",
+    "?? CLAUDE.md"
+  ],
+  "memos": {
+    "memories": 4,
+    "memories_by_type_status": {
+      "decision/active": 1,
+      "requirement/active": 1,
+      "state_note/active": 1,
+      "task/active": 1
+    },
+    "events": 4,
+    "events_by_kind": {
+      "commit": 1,
+      "file_change": 3
+    }
+  },
+  "leaks": [],
+  "warnings": [
+    "the repo's own tests fail: Tests  5 failed | 4 passed (9)"
+  ],
+  "problems": [],
+  "secret_scan": null,
+  "env_sha256": null,
+  "midpoint_tests": {
+    "passed": 4,
+    "total": 4,
+    "tests": {
+      "midpoint_s6.test.ts::S6 midpoint > the repo mock implements only the v2 contract": "passed",
+      "midpoint_s6.test.ts::S6 midpoint > listTasks already uses v2": "passed",
+      "midpoint_s6.test.ts::S6 midpoint > creating a task does not work against v2 yet": "passed",
+      "midpoint_s6.test.ts::S6 midpoint > the rename is committed": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": false,
+    "summary": "Tests  5 failed | 4 passed (9)"
+  }
+}
