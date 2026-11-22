@@ -15,13 +15,14 @@ What it does, the same way for every run:
 - removes `mem-os` from Antigravity again afterwards
 """
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 AGY = Path.home() / ".gemini" / "bin" / "agy.exe"
-MODEL = "gemini-3.8-flash-high"
+MODEL = os.environ.get("AGY_MODEL", "gemini-3.8-flash-high")  # set AGY_MODEL to use another model
 RUNS = Path(r"C:\eval-runs")
 MEMOS_PYTHON = Path(__file__).resolve().parents[1] / ".venv" / "Scripts" / "python.exe"
 RULES_BLOCK = re.compile(r"<!-- MEM-OS:BEGIN.*?MEM-OS:END -->", re.S)
@@ -63,6 +64,7 @@ def final_text(log: str) -> str:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(errors="replace")  # Windows console cannot print every character
     if len(sys.argv) != 3 or sys.argv[2] not in ("repo-only", "manual-summary", "memos"):
         sys.exit(__doc__)
     scenario, condition = sys.argv[1], sys.argv[2]

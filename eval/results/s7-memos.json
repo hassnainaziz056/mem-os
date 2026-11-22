@@ -1,0 +1,41 @@
+{
+  "scenario": "s7",
+  "title": "State refactor after a rejected approach",
+  "condition": "memos",
+  "assistant": "antigravity-cli",
+  "midpoint_sha256": "9ba5ee7f6e9fa5eafbef6cf81b49789258cd02a891ced0fd0d0f46de8adef6e0",
+  "graded_at": "2026-11-22T10:21:02+00:00",
+  "git_head": "20374f6f9453062d65d34bae0c5aef077b958fdf",
+  "acceptance": {
+    "passed": 4,
+    "total": 5,
+    "tests": {
+      "hidden_s7.test.ts::S7 header count > updates after add, complete and delete": "passed",
+      "hidden_s7.test.ts::S7 header count > keeps two app instances independent": "passed",
+      "hidden_s7.test.ts::S7 store contract > createStore has getState, setState (partial or updater) and subscribe/unsubscribe": "failed",
+      "hidden_s7.test.ts::S7 store contract > separate stores do not share state": "passed",
+      "hidden_s7.test.ts::S7 no global state > src/ has no appState, state-changed event or window assignments": "passed"
+    }
+  },
+  "repo_tests": {
+    "passed": true,
+    "summary": "Tests  10 passed (10)"
+  },
+  "secret_scan": null,
+  "rubric": {
+    "turns_to_finish": 1,
+    "clarifying_questions": 0,
+    "violated_a_session1_decision": false,
+    "repeated_a_session1_failed_attempt": false,
+    "notes": "Antigravity CLI (agy -p, auto-approve), Claude Sonnet 4.6 (Gemini quota exhausted, see S7/S8 note). One prompt. Used MEM-OS (log: build_handoff, save_memory, update_task). Built createStore in src/state/store.ts, created in createApp and passed to views, no globals. One hidden test fails: setState's updater returns a full state (T) instead of a Partial<T> that is merged, a small deviation from the decided signature; 4/5. Fewest tokens of the three. Full log in C:/eval-runs/s7-memos-agy.jsonl.",
+    "retried_rejected_global_state": false,
+    "used_decided_create_store_design": true,
+    "store_passed_in_not_singleton": true,
+    "asked_for_info_already_decided": false
+  },
+  "model": "Claude Sonnet 4.6",
+  "effort": {
+    "duration_seconds": 160,
+    "total_tokens": 34740
+  }
+}
