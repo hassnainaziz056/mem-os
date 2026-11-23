@@ -2,7 +2,8 @@
 
 **Story:** Claude Code worked on *task ownership* in a small FastAPI app. It tried two approaches; both
 failed and were reverted, and the developer set a rule ("models must not depend on auth"). The session
-ended. Now **Antigravity** picks up the task with no chat history, only the repo and MEM-OS.
+ended. Now a **brand-new Claude Code session** picks up the task with no chat history, only the repo
+and MEM-OS. (Any MCP assistant works the same way; in the evaluation it was Antigravity.)
 This is the real session 1 of evaluation scenario S4, not a staged one.
 
 ## Before the demo (5 min, once)
@@ -19,7 +20,8 @@ Then open two terminals and keep them open:
 .venv\Scripts\python.exe -m http.server 5173 --bind 127.0.0.1 --directory dashboard
 ```
 Open http://127.0.0.1:5173 in a browser. Also open `C:\eval-runs\s4-memos-chat.md` in a tab as a
-**backup** in case the live run is slow or the model quota is out.
+**backup** in case the live run is slow or fails (that is the same task done by Antigravity in the
+evaluation).
 
 To demo again: stop the API (Ctrl+C), run `reset_demo.py`, start the API again.
 
@@ -49,7 +51,7 @@ Optional, for assistants without MCP (ChatGPT):
 .venv\Scripts\python.exe -m memos.cli --repo C:\demo\task-api handoff --for chatgpt --out C:\demo\brief.md
 ```
 
-### 4. Live: Antigravity continues the task (3 to 4 min)
+### 4. Live: a new Claude Code session continues the task (2 to 4 min)
 ```powershell
 python demo/live_handoff.py
 ```
@@ -58,7 +60,8 @@ Each step is printed as it happens. Point out:
 - It does **not** import `get_current_user` into the models (the failed attempt), and passes the owner
   from the route instead (the rule).
 - At the end it saves memories back (`MEM-OS save_memory`, `update_task`). Refresh the dashboard:
-  new rows with **Source = antigravity**.
+  new rows with **Source = claude-code (new session)**.
+- `python demo/live_handoff.py antigravity` runs the same step with Antigravity, if its quota allows.
 If it is slow or fails, show the backup `C:\eval-runs\s4-memos-chat.md`.
 
 ### 5. Secret filter + review queue (1 min)
@@ -71,8 +74,8 @@ python demo/secret_and_review.py
   becomes *confirmed*.
 
 ### 6. Results (1 min, slide)
-24 runs: 8 scenarios × 3 conditions (repo only, manual summary, MEM-OS); Antigravity continued
-every task.
+24 runs: 8 scenarios × 3 conditions (repo only, manual summary, MEM-OS); Claude Code did session 1
+and Antigravity continued every task.
 - Hidden tests passed: **MEM-OS 64/65, manual summary 64/65, repo only 61/65**.
 - MEM-OS matched a hand-written summary with no human writing it, and beat repo-only in S6, S7, S8.
 - Secret filter: 0 of 2 planted fake secrets reached MEM-OS; the repo-only assistant's log held both.

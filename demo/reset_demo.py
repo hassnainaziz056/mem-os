@@ -18,7 +18,8 @@ MEMOS_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 
 
 def main() -> None:
-    for extra in (DEMO.with_name("task-api.prompt.md"), DEMO.with_name("task-api-demo-agy.jsonl")):
+    for extra in (DEMO.with_name("task-api.prompt.md"), DEMO.with_name("task-api-demo-agy.jsonl"),
+                  DEMO.with_name("task-api-demo.jsonl")):
         extra.unlink(missing_ok=True)
     if DEMO.exists():
         shutil.rmtree(DEMO)
