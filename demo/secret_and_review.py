@@ -34,7 +34,7 @@ def main() -> None:
 
     note = ("Existing tasks created before ownership have owner_id NULL; they should probably stay "
             "hidden from every user until an admin assigns them.")
-    saved = call("POST", "/api/memories", {"type": "decision", "content": note, "source": "antigravity",
+    saved = call("POST", "/api/memories", {"type": "decision", "content": note, "source": "claude-code (new session)",
                                           "confidence": "needs_review"})
     print(f"\n2) Review queue: memory #{saved['id']} saved as needs_review. Open the dashboard's "
           "Review queue tab to approve or reject it.")
