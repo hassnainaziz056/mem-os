@@ -124,3 +124,33 @@ def test_watchdog_records_file_change_and_ignores_memos(git_repo, tmp_path):
     changes = events(watcher.store, "file_change")
     assert [e["path"] for e in changes] == ["src/app.py"]
     assert changes[0]["branch"] == "main"
+
+
+def test_gitignored_files_are_not_recorded(git_repo, tmp_path):
+    """Caches and build output the project's .gitignore excludes are not project work."""
+    (tmp_path / ".gitignore").write_text(".memos/\ndist/\n*.log\n.pytest_cache/\n")
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    for path in ("src/app.py", "dist/bundle.js", "debug.log", ".pytest_cache/v/cache/nodeids"):
+        watcher.debouncer.add(path, "modified")
+    watcher.step()
+    assert [e["path"] for e in events(watcher.store, "file_change")] == ["src/app.py"]
+
+
+def test_temp_file_created_and_deleted_is_dropped():
+    clock = [0.0]
+    d = Debouncer(delay=1.0, clock=lambda: clock[0])
+    d.add("src/app.py.tmp.123.abc", "added")
+    d.add("src/app.py.tmp.123.abc", "deleted")
+    d.add("src/app.py", "added")
+    clock[0] = 2.0
+    assert d.due() == [("src/app.py", "added")]
+
+
+def test_save_by_rename_of_committed_file_is_modified(git_repo, tmp_path):
+    """An editor's atomic save (temp file renamed over a committed file) shows as modified."""
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    watcher.debouncer.add(".gitignore", "added")  # committed in the fixture
+    watcher.debouncer.add("src/new.py", "added")
+    watcher.step()
+    got = {e["path"]: e["detail"] for e in events(watcher.store, "file_change")}
+    assert got == {".gitignore": "modified", "src/new.py": "added"}

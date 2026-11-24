@@ -33,9 +33,32 @@ class ProjectWatcher:
 
     def step(self) -> list[int]:
         """Flush settled file changes and check Git once; return the new event ids."""
-        ids = [self.store.add_event("file_change", path=path, branch=self.git.branch, detail=action)
-               for path, action in self.debouncer.due()]
+        changes = self.debouncer.due()
+        skip = self._git_ignored([path for path, _ in changes])
+        ids = [self.store.add_event("file_change", path=path, branch=self.git.branch,
+                                    detail=self._real_action(path, action))
+               for path, action in changes if path not in skip]
         return ids + self.git.poll()
+
+    def _real_action(self, path: str, action: str) -> str:
+        """Editors often save by writing a temp file and renaming it over the original, which
+        looks like "added"; a file the last commit already has was really "modified"."""
+        if action != "added":
+            return action
+        try:
+            self.git.repo.head.commit.tree[path]
+            return "modified"
+        except Exception:  # noqa: BLE001 - not in the last commit, or no commits yet
+            return action
+
+    def _git_ignored(self, paths: list[str]) -> set[str]:
+        """Paths the project's .gitignore excludes (caches, build output); they are not project work."""
+        if not paths:
+            return set()
+        try:
+            return set(self.git.repo.ignored(*paths))
+        except Exception:  # noqa: BLE001 - never lose events because git check-ignore failed
+            return set()
 
 
 def run(repo_path: str | Path, interval: float = 1.0, debounce: float = 1.0) -> None:

@@ -40,6 +40,10 @@ class Debouncer:
             # a file created and then saved again within the window is still "added"
             if previous and previous[0] == "added" and action == "modified":
                 action = "added"
+            # created and deleted within the window (an editor's temp file): it never really existed
+            if previous and previous[0] == "added" and action == "deleted":
+                del self._pending[path]
+                return
             self._pending[path] = (action, self.clock())
 
     def due(self) -> list[tuple[str, str]]:
