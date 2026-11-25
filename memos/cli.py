@@ -1,4 +1,5 @@
-"""Command line: `memos init`, `memos handoff`, `memos serve`, `memos api`, `memos watch`, `memos timeline`."""
+"""Command line: `memos init`, `memos handoff`, `memos serve`, `memos api`, `memos watch`, `memos timeline`,
+`memos obsidian`."""
 import argparse
 from pathlib import Path
 
@@ -29,6 +30,8 @@ def main() -> None:
     t.add_argument("--path", help="only events for this file, or for files under this folder")
     t.add_argument("--branch", help="only events on this branch")
     t.add_argument("--limit", type=int, default=20, help="maximum number of events (default 20)")
+    o = sub.add_parser("obsidian", help="export memories, files and commits as linked notes for Obsidian's graph view")
+    o.add_argument("--out", help="vault folder (default: .memos/vault inside the project)")
     args = parser.parse_args()
     if args.cmd == "timeline" and args.limit < 1:
         parser.error("--limit must be a positive number")
@@ -80,6 +83,15 @@ def main() -> None:
             print(f"Handoff written to {args.out} ({len(text)} chars, {stats})")
         else:
             print(text)
+    elif args.cmd == "obsidian":
+        from memos.export.obsidian import export_vault
+        try:
+            r = export_vault(store, args.out)
+        except ValueError as e:
+            parser.error(str(e))
+        print(f"Obsidian vault written to {r.path}\n"
+              f"  {r.memories} memories, {r.files} files, {r.folders} folders, {r.commits} commits, {r.branches} branches\n"
+              "Open it in Obsidian (Open folder as vault), then open Graph view. Run this again to refresh it.")
     elif args.cmd == "timeline":
         from memos.timeline.query import format_timeline, timeline
         print(format_timeline(timeline(store, args.path, args.branch, args.limit)))

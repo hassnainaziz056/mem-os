@@ -50,6 +50,19 @@ memos --repo C:\path\to\your-project handoff --task "finish auth" --for chatgpt 
 ```
 Paste `handoff.md` into ChatGPT. It is told to end each reply with "MEM-OS updates" for you to save.
 
+### See the project as a graph (Obsidian)
+```bash
+memos --repo C:\path	o\your-project obsidian
+```
+Writes `.memos/vault/`: one Markdown note per memory, file, folder, commit and branch, joined by
+`[[links]]` (a memory links to the files and commits it mentions, a file to its folder, a commit to
+its branch and changed files, an old memory to the one that replaced it). In Obsidian choose
+**Open folder as vault**, pick `.memos/vault`, then open **Graph view**; colours show the memory
+kinds. `Project overview.md` lists the whole folder tree and `Handoff brief.md` is the brief, so an
+assistant without MEM-OS tools can read the vault as plain Markdown. Run the command again to
+refresh it (it replaces only the notes it wrote; your Obsidian settings stay). This is an export for
+viewing, not a knowledge-graph engine: MEM-OS itself still stores memories in SQLite.
+
 ## REST API (for the dashboard)
 ```bash
 memos --repo C:\path\to\your-project api --port 8765
@@ -71,5 +84,6 @@ The REST API and the MCP tools use the same rules (`memos/service.py`) and the s
 | `memos/handoff/`    | Handoff Builder                        | Hasnain | v2: budget + ranking |
 | `memos/observer/`   | Git/file watcher → events              | Ali     | v0.1 working (watchdog + GitPython) |
 | `memos/timeline/`   | event timeline queries (`memos timeline`) | Ali  | v0.1 working |
+| `memos/export/`     | Obsidian vault export (`memos obsidian`) | Hasnain | working |
 | `dashboard/`        | memory/timeline viewer (uses REST API) | Ali     | working, see `dashboard/README.md` |
 | `eval/`             | test repos + 8 handoff scenarios       | Ali (runs: all) | Repo A + B, S1-S8 runner, see `eval/README.md` |
