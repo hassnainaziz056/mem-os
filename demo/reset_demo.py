@@ -29,7 +29,8 @@ def main() -> None:
     if r.returncode:
         sys.exit(r.stdout + r.stderr)
     with sqlite3.connect(DEMO / ".memos" / "memos.db") as db:
-        n = db.execute("DELETE FROM events WHERE path LIKE '_eval_midpoint%' OR path LIKE '.pytest_cache%'").rowcount
+        n = db.execute("DELETE FROM events WHERE path LIKE '_eval_midpoint%' OR path LIKE '.pytest_cache%' "
+                       "OR path LIKE 'pytest-cache-files-%'").rowcount
     print(f"Demo ready in {DEMO} ({n} evaluation-kit events removed)")
 
 

@@ -3,11 +3,16 @@
 A static page (HTML + JavaScript, no build step) for viewing project memory. It talks only to the
 REST API started by `memos api` (Hasnain, `memos/api/app.py`); it never opens the SQLite file.
 
-| Tab | API calls |
-|-----|-----------|
-| Memories | `GET /api/memories?type=&status=&confidence=` |
-| Timeline | `GET /api/events?limit=500`; the file/folder, branch and limit filters run in the browser |
-| Review queue | `GET /api/review`, `POST /api/review/{id}` with `{action: "approve" \| "reject", content?}` |
+It is written for someone who has never seen MEM-OS: plain words ("failed attempts", "not sure yet"),
+a short explanation on every tab, and events shown as sentences ("Edited `app/db.py`").
+
+| Tab | Shows | API calls |
+|-----|-------|-----------|
+| Overview | What MEM-OS is, how it works in 4 steps, counts, latest activity | `GET /api/memories`, `GET /api/review`, `GET /api/events?limit=6` |
+| What it remembers | Notes by kind (decisions, tasks, rules, failed attempts, status notes), with a search box | `GET /api/memories?status=&confidence=`; kind and search filter in the browser |
+| What changed | The observer's timeline, grouped by day | `GET /api/events?limit=500`; file/folder, branch and kind filters run in the browser |
+| Needs your check | Notes saved as `needs_review`, with approve / discard | `GET /api/review`, `POST /api/review/{id}` with `{action: "approve" \| "reject", content?}` |
+| Handoff brief | Exactly what the next assistant reads, with a Copy button | `GET /api/handoff?task=` |
 
 ## Run
 Two terminals:

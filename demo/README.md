@@ -31,12 +31,16 @@ To demo again: stop the API (Ctrl+C), run `reset_demo.py`, start the API again.
 > "When you switch AI assistants, the code moves with the repo, but the *why* does not: decisions,
 > failed attempts, unfinished tasks, which facts are outdated. The next assistant repeats mistakes."
 
-### 2. What session 1 left behind: dashboard, Memories tab (1 min)
-- **Status = active:** requirement *Models must not depend on the auth layer*, error *circular
-  import*, open task, state note. Point at **Source = claude-code** and the **Confidence** column.
-- **Status = superseded:** the old decision and the first error, each *superseded by #…*.
+### 2. What session 1 left behind: the dashboard (1 min)
+- **Overview tab:** the 4-step "How it works" strip, then the counts (1 open task, 1 decision,
+  1 failed attempt, 1 rule) and the latest activity. Click a count to jump to those notes.
+- **What it remembers tab:** the rule *Models must not depend on the auth layer*, the failed
+  attempt *circular import*, the open task and the status note. Point at **Saved by Claude Code**
+  and the **Confirmed / Probably right** badge.
+- Set **Show** to *Everything, including old notes*: the old decision and the first failed attempt
+  are crossed out with *Replaced* and "replaced by a newer note (#…)".
   > "Outdated facts are kept as history but never handed to the next assistant."
-- **Timeline tab:** the commits and file changes recorded by the Git/file observer, including
+- **What changed tab:** the diary kept by the Git/file observer, grouped by day: file edits and
   the *Revert* commit.
 
 ### 3. The handoff brief (1 min)
@@ -70,8 +74,8 @@ python demo/secret_and_review.py
 ```
 - It sends a generated fake API key and a password. **Stored** shows `[REDACTED:openai_key]` and
   `DB_PASSWORD=[REDACTED]`. > "Secrets never reach the database."
-- Dashboard, **Review queue** tab: the uncertain memory is waiting. Click **Approve**, and it
-  becomes *confirmed*.
+- Dashboard, **Needs your check** tab: the uncertain note is waiting. Click **Yes, this is right**,
+  and it becomes *Confirmed*.
 
 ### 6. Results (1 min, slide)
 24 runs: 8 scenarios × 3 conditions (repo only, manual summary, MEM-OS); Claude Code did session 1
