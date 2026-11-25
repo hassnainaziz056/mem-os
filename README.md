@@ -52,7 +52,7 @@ Paste `handoff.md` into ChatGPT. It is told to end each reply with "MEM-OS updat
 
 ### See the project as a graph (Obsidian)
 ```bash
-memos --repo C:\path	o\your-project obsidian
+memos --repo C:\path\to\your-project obsidian
 ```
 Writes `.memos/vault/`: one Markdown note per memory, file, folder, commit and branch, joined by
 `[[links]]` (a memory links to the files and commits it mentions, a file to its folder, a commit to
