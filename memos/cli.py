@@ -1,5 +1,5 @@
 """Command line: `memos init`, `memos handoff`, `memos serve`, `memos api`, `memos watch`, `memos timeline`,
-`memos obsidian`."""
+`memos obsidian`, `memos claude-desktop`."""
 import argparse
 from pathlib import Path
 
@@ -32,6 +32,9 @@ def main() -> None:
     t.add_argument("--limit", type=int, default=20, help="maximum number of events (default 20)")
     o = sub.add_parser("obsidian", help="export memories, files and commits as linked notes for Obsidian's graph view")
     o.add_argument("--out", help="vault folder (default: .memos/vault inside the project)")
+    d = sub.add_parser("claude-desktop", help="connect this project to the Claude desktop app (chat)")
+    d.add_argument("--config", help="path of claude_desktop_config.json (default: found automatically)")
+    d.add_argument("--remove", action="store_true", help="disconnect this project instead")
     args = parser.parse_args()
     if args.cmd == "timeline" and args.limit < 1:
         parser.error("--limit must be a positive number")
@@ -54,6 +57,22 @@ def main() -> None:
         # Fixed to loopback: the API has no login and must not be reachable from the network.
         print(f"MEM-OS API for {Path(args.repo).resolve()} on http://127.0.0.1:{args.port}  (docs: /docs)")
         uvicorn.run(create_app(args.repo), host="127.0.0.1", port=args.port, log_level="warning")
+        return
+
+    if args.cmd == "claude-desktop":
+        path, name, changed = integrations.connect_claude_desktop(args.repo, args.config, args.remove)
+        if args.remove:
+            print(f"{'Removed' if changed else 'Was not connected:'} `{name}` ({path})")
+            return
+        lines = [f"{'Connected' if changed else 'Already connected:'} {Path(args.repo).resolve().name} "
+                 f"to the Claude desktop app as `{name}`",
+                 f"  settings: {path}"]
+        if changed:
+            lines.append(f"  backup:   {path.name}.bak")
+        lines += ["Next: quit Claude completely (system tray icon > Quit) and open it again. Then in a new chat:",
+                  "  - ask about the project, and Claude calls build_handoff itself, or",
+                  f'  - click + and choose `{name}` > "MEM-OS: project brief" to attach the brief yourself.']
+        print("\n".join(lines))
         return
 
     store = Store(args.repo)

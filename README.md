@@ -50,6 +50,20 @@ memos --repo C:\path\to\your-project handoff --task "finish auth" --for chatgpt 
 ```
 Paste `handoff.md` into ChatGPT. It is told to end each reply with "MEM-OS updates" for you to save.
 
+### Claude desktop app (chat, no copy-paste)
+```bash
+memos --repo C:\path\to\your-project claude-desktop
+```
+Adds this project's MCP server (`mem-os-<project>`) to the app's `claude_desktop_config.json`, found
+automatically (or `--config PATH`). Only that entry changes; the old file is kept as `.bak`, and
+`--remove` disconnects it. Quit Claude fully (tray icon > Quit) and reopen it. In a new chat either:
+- ask about the project: Claude calls `build_handoff` itself (the tool says to call it first), or
+- click **+** > `mem-os-<project>` > **MEM-OS: project brief**: the brief plus instructions are
+  attached, so the chat always starts with the project's context (an MCP prompt; optional `task`).
+
+While you work, Claude saves decisions, failed attempts and tasks with the same tools, labelled
+`claude-desktop`. The chat app cannot edit code files itself.
+
 ### See the project as a graph (Obsidian)
 ```bash
 memos --repo C:\path\to\your-project obsidian

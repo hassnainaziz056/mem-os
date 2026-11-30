@@ -196,11 +196,32 @@ def recent_events(limit: int = 20) -> str:
 @mcp.tool()
 def build_handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS) -> str:
     """Build a compact handoff brief so another assistant can continue the work.
+    Call this first, before answering, in any conversation about this project.
 
     task: what you are about to work on; memories related to it are put first.
     max_tokens: size budget for the brief (default 1500).
     """
     return _build_handoff(store(), task, max(200, max_tokens))
+
+
+# ---- prompts (chat apps show these in their "+" / attach menu) ----------------------
+BRIEF_PROMPT = """We are continuing work on the project `{name}`. Below is its MEM-OS brief: the decisions
+made so far, approaches that already failed, pending tasks and recent changes.
+
+Read it, then tell me in a few lines where the work stands and what the next task is.
+Follow its decisions and do not repeat its failed attempts. While we work, save new decisions,
+failed attempts and unfinished tasks with the MEM-OS tools (save_memory, add_task), so the next
+session can continue from here.
+
+"""
+
+
+@mcp.prompt(name="project_brief", title="MEM-OS: project brief",
+            description="Start this chat with the project's memory: decisions, failed attempts and what to do next.")
+def project_brief(task: str = "") -> str:
+    """task (optional): what you want to work on; related memories are put first."""
+    s = store()
+    return BRIEF_PROMPT.format(name=s.repo.name) + _build_handoff(s, task.strip() or None, DEFAULT_MAX_TOKENS)
 
 
 def main() -> None:

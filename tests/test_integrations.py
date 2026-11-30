@@ -126,3 +126,56 @@ def test_chatgpt_export(tmp_path):
     assert "MEM-OS updates" in text and "Use JWT for auth" in text
     assert estimate_tokens(text) <= 600 and "paste it into ChatGPT" in out
     assert "search_memory" not in text and "Ask me if you need context" in text  # ChatGPT has no tools
+
+
+# ---- Claude desktop app ---------------------------------------------------------------
+
+def test_claude_desktop_adds_only_its_own_server_and_keeps_the_rest(tmp_path):
+    import json
+    import sys
+
+    from memos.integrations import connect_claude_desktop
+    config = tmp_path / "claude_desktop_config.json"
+    original = {"preferences": {"sidebarMode": "chat"}, "mcpServers": {"other": {"command": "x"}}}
+    config.write_text(json.dumps(original))
+    repo = tmp_path / "Task API"
+    repo.mkdir()
+
+    path, name, changed = connect_claude_desktop(repo, config)
+    data = json.loads(config.read_text())
+    assert (path, name, changed) == (config, "mem-os-task-api", True)
+    assert data["preferences"] == original["preferences"] and data["mcpServers"]["other"] == {"command": "x"}
+    assert data["mcpServers"][name] == {"command": sys.executable,
+                                        "args": ["-m", "memos.cli", "--repo", str(repo.resolve()), "serve"],
+                                        "env": {"MEMOS_SOURCE": "claude-desktop"}}
+    assert json.loads((tmp_path / "claude_desktop_config.json.bak").read_text()) == original
+
+    assert connect_claude_desktop(repo, config)[2] is False  # already connected: file untouched
+    assert connect_claude_desktop(repo, config, remove=True)[2] is True
+    assert json.loads(config.read_text())["mcpServers"] == {"other": {"command": "x"}}
+
+
+def test_claude_desktop_creates_the_file_and_refuses_broken_json(tmp_path):
+    from memos.integrations import connect_claude_desktop
+    config = tmp_path / "Claude" / "claude_desktop_config.json"
+    connect_claude_desktop(tmp_path, config)
+    assert "mem-os-" in config.read_text()
+    config.write_text("{not json")
+    with pytest.raises(SystemExit, match="not valid JSON"):
+        connect_claude_desktop(tmp_path, config)
+    assert config.read_text() == "{not json"
+
+
+def test_claude_desktop_config_is_found(tmp_path, monkeypatch):
+    from memos.integrations import claude_desktop_config_path
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path / "home")
+    assert claude_desktop_config_path() is None                       # app not installed
+    classic = tmp_path / "roaming" / "Claude"
+    classic.mkdir(parents=True)
+    assert claude_desktop_config_path() == classic / "claude_desktop_config.json"  # folder only
+    store_app = tmp_path / "local" / "Claude-Data" / "claude_abc"
+    store_app.mkdir(parents=True)
+    (store_app / "claude_desktop_config.json").write_text("{}")
+    assert claude_desktop_config_path() == store_app / "claude_desktop_config.json"  # an existing file wins

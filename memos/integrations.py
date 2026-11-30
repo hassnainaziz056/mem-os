@@ -109,3 +109,63 @@ decisions you made, approaches that failed, tasks left unfinished. I will save t
 ---
 
 """
+
+
+# ---- Claude desktop app -------------------------------------------------------------
+# The desktop app has one config file for all projects, so each project gets its own server
+# name ("mem-os-<project>"). Only that entry is added or removed; everything else is kept.
+
+def claude_desktop_config_path() -> Path | None:
+    """The desktop app's claude_desktop_config.json: an existing file first, else a folder the app made."""
+    import os
+    home = Path.home()
+    candidates: list[Path] = []
+    if os.environ.get("LOCALAPPDATA"):
+        local = Path(os.environ["LOCALAPPDATA"])
+        candidates += sorted(local.glob("Claude-Data/claude_*/claude_desktop_config.json"))  # newer Windows app
+        candidates += sorted(local.glob("Packages/Claude_*/LocalCache/Roaming/Claude/claude_desktop_config.json"))
+    if os.environ.get("APPDATA"):
+        candidates.append(Path(os.environ["APPDATA"]) / "Claude" / "claude_desktop_config.json")
+    candidates += [home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json",  # macOS
+                   home / ".config" / "Claude" / "claude_desktop_config.json"]  # Linux
+    return next((c for c in candidates if c.is_file()), None) or next(
+        (c for c in candidates if c.parent.is_dir()), None)
+
+
+def desktop_server_name(repo: Path) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", Path(repo).name.lower()).strip("-")
+    return f"mem-os-{slug or 'project'}"
+
+
+def connect_claude_desktop(repo: str | Path, config: str | Path | None = None,
+                           remove: bool = False) -> tuple[Path, str, bool]:
+    """Add (or remove) this project's MEM-OS server in the desktop app's config.
+
+    Returns (config path, server name, changed?). The old file is kept as <name>.bak.
+    """
+    import shutil
+    repo = Path(repo).resolve()
+    path = Path(config) if config else claude_desktop_config_path()
+    if path is None:
+        raise SystemExit("Could not find the Claude desktop app's settings. Is the app installed? "
+                         "You can pass the file with --config PATH (Claude: Settings > Developer > Edit Config).")
+    data = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError:
+            raise SystemExit(f"{path} is not valid JSON; fix it first, then run this again.")
+    name = desktop_server_name(repo)
+    servers = data.setdefault("mcpServers", {})
+    if remove:
+        changed = servers.pop(name, None) is not None
+    else:
+        entry = mcp_config(repo, "claude-desktop")["mcpServers"]["mem-os"]
+        changed = servers.get(name) != entry
+        servers[name] = entry
+    if changed:
+        if path.exists():
+            shutil.copy2(path, path.with_name(path.name + ".bak"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path, name, changed

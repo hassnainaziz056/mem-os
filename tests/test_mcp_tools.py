@@ -182,3 +182,36 @@ def test_semantic_tools_work_without_embeddings(monkeypatch):
     s.save_memory("error", "Tried bcrypt cost 14; login too slow", "claude-code")
     assert "#1" in s.search_memory("login slow")
     assert s.suggest_supersedes("Use bcrypt cost 12").startswith("Similarity check unavailable")
+
+
+# ---- prompt: "MEM-OS: project brief" in a chat app's + menu --------------------------------
+
+def test_project_brief_prompt_holds_instructions_and_the_brief():
+    s.save_memory("error", "Importing auth inside models causes a circular import", "claude-code")
+    text = s.project_brief()
+    assert "where the work stands and what the next task is" in text
+    assert "save_memory, add_task" in text and "circular import" in text
+
+
+def test_project_brief_prompt_over_stdio(tmp_path):
+    import sys
+
+    import anyio
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    async def run():
+        params = StdioServerParameters(command=sys.executable,
+                                       args=["-m", "memos.cli", "--repo", str(tmp_path), "serve"])
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as session:
+                await session.initialize()
+                prompts = (await session.list_prompts()).prompts
+                got = await session.get_prompt("project_brief", {"task": "auth"})
+                return prompts, got
+
+    prompts, got = anyio.run(run)
+    [p] = prompts
+    assert (p.name, p.title) == ("project_brief", "MEM-OS: project brief")
+    assert [a.name for a in p.arguments] == ["task"] and not p.arguments[0].required
+    assert f"project `{tmp_path.name}`" in got.messages[0].content.text
