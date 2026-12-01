@@ -87,8 +87,17 @@ memos projects                                   # list
 memos projects add C:\path\to\rag-app            # add a folder
 memos projects remove rag-app                    # remove from the list (memory is kept)
 ```
-Antigravity has one global MCP server, so it points at one project at a time: reconnect it
-(`agy mcp add ... --repo <project>`) when you switch projects.
+Antigravity has one MCP server list for the whole computer, so it gets one shared server once:
+```bash
+memos antigravity            # adds `mem-os` running `memos serve --auto` (undo: --remove)
+```
+In `--auto` mode each call finds its project: the `project` setting the assistant passes (every
+project's AGENTS.md, CLAUDE.md and `.agent/rules/mem-os.md` from `memos init` name it, rule 8), else
+the folder the assistant has open (MCP roots), else the current folder; with none of these it asks
+which project and lists them. A folder only counts as a project if it has `.memos/memos.db`.
+Per-project servers (Claude Code, Cursor, Claude desktop) refuse a `project` other than their own.
+Note: `eval/run_agy.py` and `demo/live_handoff.py antigravity` replace and then remove the `mem-os`
+server; run `memos antigravity` again after using them.
 
 ## REST API (for the dashboard)
 ```bash

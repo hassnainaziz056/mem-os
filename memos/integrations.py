@@ -1,8 +1,10 @@
 """Files that connect a project to MEM-OS: assistant rules and MCP configs.
 
-`memos init` writes them. One rules text is rendered for Claude Code
-(CLAUDE.md) and Cursor (.cursor/rules/mem-os.mdc). Writing is idempotent and
-never touches text outside the MEM-OS block of an existing CLAUDE.md.
+`memos init` writes them. One rules text is rendered for Claude Code (CLAUDE.md),
+Cursor (.cursor/rules/mem-os.mdc) and Antigravity (AGENTS.md, .agent/rules/mem-os.md). It ends
+with the project's MEM-OS name, so an assistant whose MEM-OS server serves every project
+(Antigravity: `memos antigravity`) tells it which one. Writing is idempotent and never touches text
+outside the MEM-OS block of an existing CLAUDE.md or AGENTS.md.
 """
 import json
 import re
@@ -30,6 +32,14 @@ Use the `mem-os` MCP tools as follows.
 7. Memories are short notes (one or two sentences). Never save secrets, code or logs.
 """
 
+PROJECT_LINE = """8. **This project's MEM-OS name is `{id}`.** If the MEM-OS tools have a `project` setting,
+   pass `project: "{id}"` in every call, so a MEM-OS server shared by several projects uses this one.
+"""
+
+
+def rules_for(project_id: str | None) -> str:
+    return RULES + (PROJECT_LINE.format(id=project_id) if project_id else "")
+
 MDC_HEADER = """---
 description: MEM-OS project memory rules
 alwaysApply: true
@@ -54,8 +64,9 @@ def _write_if_changed(path: Path, text: str) -> bool:
     return True
 
 
-def _write_claude_md(path: Path) -> bool:
-    block = f"{BEGIN}\n{RULES}{END}"
+def _write_block(path: Path, rules: str) -> bool:
+    """Put the rules between the MEM-OS markers; text outside them is kept."""
+    block = f"{BEGIN}\n{rules}{END}"
     existing = path.read_text(encoding="utf-8") if path.exists() else ""
     if _BLOCK.search(existing):
         updated = _BLOCK.sub(lambda _: block, existing)
@@ -79,14 +90,49 @@ def _write_mcp_config(path: Path, repo: Path, source: str) -> bool:
 
 def install(repo: str | Path) -> dict[str, bool]:
     """Write all integration files. Returns {relative path: changed?}."""
+    from memos import projects as registry
     repo = Path(repo).resolve()
+    rules = rules_for(registry.register(repo)["id"])
     results = {
-        "CLAUDE.md": _write_claude_md(repo / "CLAUDE.md"),
+        "CLAUDE.md": _write_block(repo / "CLAUDE.md", rules),
         ".mcp.json": _write_mcp_config(repo / ".mcp.json", repo, "claude-code"),
-        ".cursor/rules/mem-os.mdc": _write_if_changed(repo / ".cursor/rules/mem-os.mdc", MDC_HEADER + RULES),
+        ".cursor/rules/mem-os.mdc": _write_if_changed(repo / ".cursor/rules/mem-os.mdc", MDC_HEADER + rules),
         ".cursor/mcp.json": _write_mcp_config(repo / ".cursor/mcp.json", repo, "cursor"),
+        "AGENTS.md": _write_block(repo / "AGENTS.md", rules),
+        ".agent/rules/mem-os.md": _write_if_changed(repo / ".agent/rules/mem-os.md", rules),
     }
     return results
+
+
+# ---- Antigravity ------------------------------------------------------------------------
+# Antigravity has one MCP server list for the whole computer, so MEM-OS is added once, in
+# --auto mode: each call finds its project from the `project` setting (rules line 8), the folder
+# Antigravity has open, or the current folder.
+
+def find_agy() -> Path | None:
+    import shutil
+    found = shutil.which("agy")
+    if found:
+        return Path(found)
+    default = Path.home() / ".gemini" / "bin" / ("agy.exe" if sys.platform == "win32" else "agy")
+    return default if default.exists() else None
+
+
+def connect_antigravity(remove: bool = False, agy: str | Path | None = None) -> list[str]:
+    """Run `agy mcp remove/add` for the shared `mem-os` server. Returns the commands it ran."""
+    import subprocess
+    agy = Path(agy) if agy else find_agy()
+    if agy is None:
+        raise SystemExit("Antigravity CLI (`agy`) not found. Install Antigravity, or pass --agy PATH.")
+    commands = [[str(agy), "mcp", "remove", "mem-os"]]  # fine if it was not there
+    if not remove:
+        commands.append([str(agy), "mcp", "add", "-e", "MEMOS_SOURCE=antigravity", "mem-os",
+                         sys.executable, "-m", "memos.cli", "serve", "--auto"])
+    for i, cmd in enumerate(commands):
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode and i > 0:
+            raise SystemExit(f"`{' '.join(cmd[:4])} ...` failed: {(r.stdout + r.stderr).strip()}")
+    return [" ".join(c) for c in commands]
 
 
 def chatgpt_export(store, task: str | None, max_tokens: int) -> str:

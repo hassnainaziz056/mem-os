@@ -25,7 +25,8 @@ def cli(repo, *args):
 
 def test_init_writes_all_files(tmp_path):
     out = cli(tmp_path, "init")
-    for path in ["CLAUDE.md", ".mcp.json", ".cursor/rules/mem-os.mdc", ".cursor/mcp.json"]:
+    for path in ["CLAUDE.md", ".mcp.json", ".cursor/rules/mem-os.mdc", ".cursor/mcp.json", "AGENTS.md",
+                 ".agent/rules/mem-os.md"]:
         assert f"wrote     {path}" in out
         assert (tmp_path / path).exists()
     claude = json.loads((tmp_path / ".mcp.json").read_text())["mcpServers"]["mem-os"]
@@ -43,7 +44,7 @@ def test_init_twice_changes_nothing(tmp_path):
     cli(tmp_path, "init")
     before = {p: (tmp_path / p).read_text() for p in ["CLAUDE.md", ".mcp.json", ".gitignore"]}
     out = cli(tmp_path, "init")
-    assert "wrote" not in out and out.count("unchanged") == 4
+    assert "wrote" not in out and out.count("unchanged") == 6
     assert before == {p: (tmp_path / p).read_text() for p in before}
 
 

@@ -136,7 +136,7 @@ def test_rest_returns_stats_and_mcp_takes_budget(tmp_path, monkeypatch):
     body = TestClient(create_app(tmp_path)).get("/api/handoff", params={"task": "auth", "max_tokens": 600}).json()
     assert body["est_tokens"] <= 600 and body["max_tokens"] == 600 and body["included"] < body["candidates"]
 
-    monkeypatch.setattr(server, "_store", None)
+    monkeypatch.setattr(server, "_stores", {})
     monkeypatch.setenv("MEMOS_REPO", str(tmp_path))
     small, large = server.build_handoff("auth", 300), server.build_handoff("auth", 3000)
     assert len(small) < len(large)

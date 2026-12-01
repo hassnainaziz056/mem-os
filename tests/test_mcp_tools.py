@@ -13,7 +13,7 @@ EXPECTED_TOOLS = {
 
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path, monkeypatch):
-    monkeypatch.setattr(s, "_store", None)
+    monkeypatch.setattr(s, "_stores", {})
     monkeypatch.setenv("MEMOS_REPO", str(tmp_path))
 
 
@@ -213,5 +213,5 @@ def test_project_brief_prompt_over_stdio(tmp_path):
     prompts, got = anyio.run(run)
     [p] = prompts
     assert (p.name, p.title) == ("project_brief", "MEM-OS: project brief")
-    assert [a.name for a in p.arguments] == ["task"] and not p.arguments[0].required
+    assert [a.name for a in p.arguments] == ["task", "project"] and not any(a.required for a in p.arguments)
     assert f"project `{tmp_path.name}`" in got.messages[0].content.text

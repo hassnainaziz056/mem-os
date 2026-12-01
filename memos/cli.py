@@ -1,6 +1,6 @@
 """Command line: `memos init`, `memos handoff`, `memos serve`, `memos api`, `memos watch`, `memos timeline`,
 `memos obsidian`, `memos claude-desktop`,
-`memos projects`."""
+`memos projects`, `memos antigravity`."""
 import argparse
 from pathlib import Path
 
@@ -22,7 +22,10 @@ def main() -> None:
     h.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS, help="size budget for the brief")
     h.add_argument("--for", dest="for_", choices=["assistant", "chatgpt"], default="assistant",
                    help="chatgpt: add instructions for assistants that cannot call MEM-OS tools")
-    sub.add_parser("serve", help="run the MCP server over stdio")
+    sv = sub.add_parser("serve", help="run the MCP server over stdio")
+    sv.add_argument("--auto", action="store_true",
+                    help="serve every project: each call picks its project (for assistants with one global "
+                         "MCP list, like Antigravity)")
     a = sub.add_parser("api", help="run the REST API for the dashboard (local only, http://127.0.0.1:PORT); "
                                    "serves every project in `memos projects`")
     a.add_argument("--port", type=int, default=8765)
@@ -41,6 +44,9 @@ def main() -> None:
     pr = sub.add_parser("projects", help="list the projects the dashboard can show, or add/remove one")
     pr.add_argument("action", nargs="?", choices=["list", "add", "remove"], default="list")
     pr.add_argument("target", nargs="?", help="add: project folder (default --repo); remove: id or folder")
+    ag = sub.add_parser("antigravity", help="connect Antigravity once for all projects (shared `mem-os` server)")
+    ag.add_argument("--remove", action="store_true", help="disconnect it instead")
+    ag.add_argument("--agy", help="path of the agy CLI (default: found automatically)")
     args = parser.parse_args()
     if args.cmd == "timeline" and args.limit < 1:
         parser.error("--limit must be a positive number")
@@ -52,7 +58,10 @@ def main() -> None:
 
     if args.cmd == "serve":
         import os
-        os.environ.setdefault("MEMOS_REPO", str(Path(args.repo).resolve()))
+        if args.auto:
+            os.environ.pop("MEMOS_REPO", None)  # no fixed project: each call picks its own
+        else:
+            os.environ.setdefault("MEMOS_REPO", str(Path(args.repo).resolve()))
         from memos.mcp.server import main as serve
         serve()
         return
@@ -68,6 +77,17 @@ def main() -> None:
         print(f"MEM-OS API on http://127.0.0.1:{args.port}  (docs: /docs)\n  projects: {names}"
               + (f"\n  default:  {Path(repo).resolve()}" if repo else ""))
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+        return
+
+    if args.cmd == "antigravity":
+        for command in integrations.connect_antigravity(args.remove, args.agy):
+            print("ran:", command)
+        if args.remove:
+            print("Antigravity is no longer connected to MEM-OS.")
+        else:
+            print("Antigravity now has one `mem-os` server for every project. Each call uses the project\n"
+                  "named in that project's AGENTS.md (written by `memos init`), else the folder Antigravity\n"
+                  "has open. Run `memos init` in each project once, then restart Antigravity.")
         return
 
     if args.cmd == "projects":

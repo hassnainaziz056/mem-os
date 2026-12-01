@@ -137,7 +137,7 @@ def test_cors_allows_local_dashboard_only(api):
 def test_rest_and_mcp_share_one_memory(api, tmp_path, monkeypatch):
     from memos.mcp import server
 
-    monkeypatch.setattr(server, "_store", None)
+    monkeypatch.setattr(server, "_stores", {})
     monkeypatch.setenv("MEMOS_REPO", str(tmp_path))
     save(api, content="Use JWT for auth")                       # written by the dashboard
     assert "Use JWT for auth" in server.build_handoff("auth")   # read by an assistant

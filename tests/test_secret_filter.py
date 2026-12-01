@@ -33,7 +33,7 @@ def test_day3_target():
 def test_private_key_is_blocked_by_mcp_tools(tmp_path, monkeypatch):
     from memos.mcp import server
 
-    monkeypatch.setattr(server, "_store", None)
+    monkeypatch.setattr(server, "_stores", {})
     monkeypatch.setenv("MEMOS_REPO", str(tmp_path))
     key = [text for cat, text, _ in positives() if cat == "private_key"][0]
     assert server.save_memory("decision", key).startswith("Not saved")
