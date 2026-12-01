@@ -77,10 +77,25 @@ assistant without MEM-OS tools can read the vault as plain Markdown. Run the com
 refresh it (it replaces only the notes it wrote; your Obsidian settings stay). This is an export for
 viewing, not a knowledge-graph engine: MEM-OS itself still stores memories in SQLite.
 
+### Several projects
+Every project keeps its own, separate memory in its own `.memos/memos.db`, and `memos init` points that
+project's Claude Code and Cursor at that project only, so assistants never mix projects up. The
+dashboard can show all of them: projects are listed in `~/.memos/projects.json` (`memos init`,
+`memos api --repo` and `memos claude-desktop` add them; or by hand):
+```bash
+memos projects                                   # list
+memos projects add C:\path\to\rag-app            # add a folder
+memos projects remove rag-app                    # remove from the list (memory is kept)
+```
+Antigravity has one global MCP server, so it points at one project at a time: reconnect it
+(`agy mcp add ... --repo <project>`) when you switch projects.
+
 ## REST API (for the dashboard)
 ```bash
-memos --repo C:\path\to\your-project api --port 8765
+memos api --port 8765                                   # every listed project
+memos --repo C:\path\to\your-project api --port 8765    # same, with this project as the default
 ```
+Each route takes `?project=<id>` (ids from `GET /api/projects`); only listed projects can be opened.
 Open http://127.0.0.1:8765/docs for interactive docs of every endpoint.
 It only listens on 127.0.0.1 because it has no login; never expose it to a network.
 The REST API and the MCP tools use the same rules (`memos/service.py`) and the same database.

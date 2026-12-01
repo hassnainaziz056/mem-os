@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MEM-OS Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="top">
@@ -12,12 +12,18 @@
       <h1>MEM-OS</h1>
       <p class="subtitle">The shared memory your AI coding assistants use to continue each other's work.</p>
     </div>
-    <div id="api-status" class="status">
-      <span class="dot"></span><span id="status-text">Connecting…</span>
+    <div class="top-right">
+      <label class="project-pick">Project
+        <select id="project-select" aria-label="Project shown on this dashboard"></select>
+      </label>
+      <div id="api-status" class="status">
+        <span class="dot"></span><span id="status-text">Connecting…</span>
+      </div>
     </div>
   </header>
 
   <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="projects" aria-selected="false">All projects</button>
     <button role="tab" data-tab="home" aria-selected="true">Overview</button>
     <button role="tab" data-tab="memories" aria-selected="false">What it remembers</button>
     <button role="tab" data-tab="timeline" aria-selected="false">What changed</button>
@@ -28,6 +34,17 @@
   <p id="message" class="message" role="status" hidden></p>
 
   <main>
+    <!-- ================= Projects ================= -->
+    <section id="tab-projects" role="tabpanel" hidden>
+      <p class="lead">Every project keeps its <b>own, separate memory</b> (in its <code>.memos</code> folder).
+        Pick one to see only its notes, activity and brief. The assistants work the same way: Claude Code,
+        Cursor or Antigravity opened in a project only read and save that project's memory.</p>
+      <div id="project-list" class="projects"></div>
+      <p class="help">To add a project: run <code>memos init</code> inside it, or
+        <code>memos projects add C:\path\to\project</code>, then press Refresh.
+        <button type="button" class="link" id="projects-refresh">Refresh</button></p>
+    </section>
+
     <!-- ================= Overview ================= -->
     <section id="tab-home" role="tabpanel">
       <div class="intro card">
@@ -139,6 +156,6 @@
   <footer class="foot muted small">Read-only except the "Needs your check" buttons. Data comes from
     <span id="api-addr"></span>.</footer>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

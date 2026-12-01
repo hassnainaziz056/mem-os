@@ -1,9 +1,11 @@
 """Command line: `memos init`, `memos handoff`, `memos serve`, `memos api`, `memos watch`, `memos timeline`,
-`memos obsidian`, `memos claude-desktop`."""
+`memos obsidian`, `memos claude-desktop`,
+`memos projects`."""
 import argparse
 from pathlib import Path
 
 from memos import integrations
+from memos import projects as registry
 from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report, estimate_tokens
 from memos.storage.db import Store
 
@@ -21,7 +23,8 @@ def main() -> None:
     h.add_argument("--for", dest="for_", choices=["assistant", "chatgpt"], default="assistant",
                    help="chatgpt: add instructions for assistants that cannot call MEM-OS tools")
     sub.add_parser("serve", help="run the MCP server over stdio")
-    a = sub.add_parser("api", help="run the REST API for the dashboard (local only, http://127.0.0.1:PORT)")
+    a = sub.add_parser("api", help="run the REST API for the dashboard (local only, http://127.0.0.1:PORT); "
+                                   "serves every project in `memos projects`")
     a.add_argument("--port", type=int, default=8765)
     w = sub.add_parser("watch", help="record Git/file events until Ctrl+C")
     w.add_argument("--interval", type=float, default=1.0, help="seconds between checks (default 1)")
@@ -35,6 +38,9 @@ def main() -> None:
     d = sub.add_parser("claude-desktop", help="connect this project to the Claude desktop app (chat)")
     d.add_argument("--config", help="path of claude_desktop_config.json (default: found automatically)")
     d.add_argument("--remove", action="store_true", help="disconnect this project instead")
+    pr = sub.add_parser("projects", help="list the projects the dashboard can show, or add/remove one")
+    pr.add_argument("action", nargs="?", choices=["list", "add", "remove"], default="list")
+    pr.add_argument("target", nargs="?", help="add: project folder (default --repo); remove: id or folder")
     args = parser.parse_args()
     if args.cmd == "timeline" and args.limit < 1:
         parser.error("--limit must be a positive number")
@@ -54,13 +60,37 @@ def main() -> None:
     if args.cmd == "api":
         import uvicorn
         from memos.api.app import create_app
+        # the current folder is only a project if --repo was given or it already uses MEM-OS
+        repo = args.repo if args.repo != "." or (Path(".memos").is_dir()) else None
+        app = create_app(repo)
+        names = ", ".join(p["id"] for p in registry.list_projects()) or "none yet (memos projects add <folder>)"
         # Fixed to loopback: the API has no login and must not be reachable from the network.
-        print(f"MEM-OS API for {Path(args.repo).resolve()} on http://127.0.0.1:{args.port}  (docs: /docs)")
-        uvicorn.run(create_app(args.repo), host="127.0.0.1", port=args.port, log_level="warning")
+        print(f"MEM-OS API on http://127.0.0.1:{args.port}  (docs: /docs)\n  projects: {names}"
+              + (f"\n  default:  {Path(repo).resolve()}" if repo else ""))
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+        return
+
+    if args.cmd == "projects":
+        if args.action == "add":
+            e = registry.register(args.target or args.repo)
+            print(f"Listed `{e['id']}` ({e['path']}). It appears in the dashboard's project list.")
+        elif args.action == "remove":
+            e = registry.unregister(args.target or str(Path(args.repo).resolve()))
+            print(f"Removed `{e['id']}` from the list (its memory in .memos/ is kept)." if e
+                  else "No such project in the list.")
+        else:
+            entries = registry.list_projects()
+            for e in entries:
+                missing = "" if Path(e["path"]).is_dir() else "   (folder missing)"
+                print(f"{e['id']:24} {e['path']}{missing}")
+            if not entries:
+                print("No projects yet. Run `memos init` in a project, or `memos projects add <folder>`.")
         return
 
     if args.cmd == "claude-desktop":
         path, name, changed = integrations.connect_claude_desktop(args.repo, args.config, args.remove)
+        if not args.remove:
+            registry.register(args.repo)
         if args.remove:
             print(f"{'Removed' if changed else 'Was not connected:'} `{name}` ({path})")
             return
@@ -84,6 +114,7 @@ def main() -> None:
         if missing:
             sep = "\n" if existing and not existing.endswith("\n") else ""
             gitignore.write_text(existing + sep + "\n".join(missing) + "\n")
+        registry.register(store.repo)
         print(f"MEM-OS initialised in {store.repo / '.memos'}")
         if not args.no_assistant_files:
             for path, changed in integrations.install(store.repo).items():

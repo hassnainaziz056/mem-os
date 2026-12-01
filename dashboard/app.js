@@ -29,7 +29,15 @@ const STATUS = {
 };
 
 // ---- API helpers ---------------------------------------------------------
+// The project being shown. Every call except /api/projects asks for that project's data only.
+let project = new URLSearchParams(location.search).get("project") || "";
+try { project = project || localStorage.getItem("memos-project") || ""; } catch {}
+let projects = [];
+
 async function api(path, options = {}) {
+  if (project && !path.startsWith("/api/projects")) {
+    path += (path.includes("?") ? "&" : "?") + "project=" + encodeURIComponent(project);
+  }
   let res;
   try {
     res = await fetch(API + path, {
@@ -37,7 +45,7 @@ async function api(path, options = {}) {
       headers: options.body ? { "Content-Type": "application/json" } : undefined,
     });
   } catch {
-    throw new Error(`The dashboard cannot reach MEM-OS at ${API}. Start it in a terminal with: memos --repo <your project> api`);
+    throw new Error(`The dashboard cannot reach MEM-OS at ${API}. Start it in a terminal with: memos api`);
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error || `${res.status} ${res.statusText}`);
@@ -106,7 +114,7 @@ function who(source) {
 }
 
 // ---- tabs ----------------------------------------------------------------
-const loaders = { home: loadHome, memories: loadMemories, timeline: loadTimeline, review: loadReview, handoff: loadHandoff };
+const loaders = { projects: loadProjects, home: loadHome, memories: loadMemories, timeline: loadTimeline, review: loadReview, handoff: loadHandoff };
 
 function openTab(name) {
   for (const btn of document.querySelectorAll("[role=tab]")) {
@@ -406,26 +414,106 @@ async function copyBrief() {
   }
 }
 
+// ---- projects ---------------------------------------------------------------
+function projectCard(p) {
+  const on = p.id === project;
+  const facts = p.exists
+    ? [plural(p.open_tasks, "open task"), `${p.memories} current notes`,
+       p.to_check ? `${p.to_check} to check` : "", p.last_activity ? `active ${ago(p.last_activity)}` : "no activity yet"]
+    : ["The folder no longer exists. Remove it with: memos projects remove " + p.id];
+  return el("button", { type: "button", class: "project-card" + (on ? " on" : "") + (p.exists ? "" : " missing"),
+                        disabled: p.exists ? undefined : "", "aria-pressed": String(on),
+                        onclick: () => { selectProject(p.id); openTab("home"); } },
+    el("span", { class: "project-title" }, "📁 ", p.name, on ? el("span", { class: "badge conf-confirmed" }, "showing") : null),
+    el("span", { class: "muted small mono" }, p.path),
+    el("span", { class: "project-facts" }, facts.filter(Boolean).join(" · ")),
+    p.to_check ? el("span", { class: "badge conf-needs_review" }, "needs your check") : null);
+}
+
+async function loadProjects() {
+  const list = $("#project-list");
+  try {
+    projects = await api("/api/projects");
+    renderProjectPicker();
+    list.replaceChildren(...(projects.length ? projects.map(projectCard)
+      : [empty("No projects yet.", "Run `memos init` inside a project folder, or `memos projects add <folder>`.")]));
+  } catch (e) {
+    list.replaceChildren(empty("Could not load the projects."));
+    showMessage(e.message, "error");
+  }
+}
+
+function renderProjectPicker() {
+  const select = $("#project-select");
+  select.replaceChildren(...projects.filter((p) => p.exists).map((p) => el("option", { value: p.id }, p.name)));
+  select.value = project;
+  select.closest("label").hidden = projects.length < 1;
+}
+
+// Show another project: every tab reloads with that project's data only.
+function selectProject(id) {
+  if (!id || id === project) return;
+  project = id;
+  try { localStorage.setItem("memos-project", id); } catch {}
+  const url = new URL(location.href);
+  url.searchParams.set("project", id);
+  history.replaceState(null, "", url);
+  memoryType = "";
+  memoryRows = [];
+  allEvents = [];
+  briefText = "";
+  $("#handoff-brief").replaceChildren();
+  $("#handoff-stats").textContent = "";
+  $("#timeline-filters [name=path]").value = "";
+  $("#handoff-form [name=task]").value = "";
+  $("#project-select").value = id;
+  return checkHealth();
+}
+
 // ---- start -----------------------------------------------------------------
 async function checkHealth() {
   const box = $("#api-status");
   $("#api-addr").textContent = API;
   try {
+    projects = await api("/api/projects");
+    const usable = projects.filter((p) => p.exists);
+    if (!usable.some((p) => p.id === project)) {
+      project = (usable.find((p) => p.default) || usable[0] || {}).id || "";
+    }
+    renderProjectPicker();
+    if (!project) {
+      $("#project-name").textContent = "none yet";
+      $("#status-text").textContent = "Connected · no projects yet";
+      box.className = "status ok";
+      return false;
+    }
     const h = await api("/api/health");
     $("#project-name").textContent = h.project;
     $("#project-path").textContent = h.repo;
-    $("#status-text").textContent = `Connected to ${h.project}`;
+    $("#status-text").textContent = usable.length > 1 ? `Connected · ${usable.length} projects` : `Connected to ${h.project}`;
+    document.title = `${h.project} · MEM-OS`;
     box.className = "status ok";
     api("/api/review").then((r) => setReviewCount(r.length)).catch(() => {});
+    return true;
   } catch (e) {
     $("#project-name").textContent = "not connected";
     $("#status-text").textContent = "Not connected";
     box.className = "status bad";
     showMessage(e.message, "error");
+    return false;
   }
 }
 
+function currentTab() {
+  return document.querySelector("[role=tab][aria-selected=true]")?.dataset.tab || "home";
+}
+
 document.querySelectorAll("[role=tab]").forEach((b) => b.addEventListener("click", () => openTab(b.dataset.tab)));
+$("#project-select").addEventListener("change", async (e) => {
+  await selectProject(e.target.value);
+  openTab(currentTab());
+});
+$("#projects-refresh").addEventListener("click", loadProjects);
 $("#memory-filters").addEventListener("submit", (e) => e.preventDefault());
 $("#memory-filters").addEventListener("change", (e) => { if (e.target.name !== "q") loadMemories(); });
 $("#memory-filters [name=q]").addEventListener("input", renderMemories);
@@ -436,4 +524,4 @@ $("#copy-brief").addEventListener("click", copyBrief);
 
 let startTab = "home";
 try { startTab = localStorage.getItem("memos-tab") || startTab; } catch {}
-checkHealth().then(() => openTab(loaders[startTab] ? startTab : "home"));
+checkHealth().then((ok) => openTab(!ok ? "projects" : loaders[startTab] ? startTab : "home"));

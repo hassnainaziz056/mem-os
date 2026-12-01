@@ -7,16 +7,21 @@ Errors are JSON {"error": "..."}:
     400  bad input (wrong type, too long, unknown action, malformed body)
     404  memory or task does not exist
     422  blocked: the text contains a private key
+
+Several projects: every route takes an optional `?project=<id>` (ids from GET /api/projects, the
+projects listed by `memos projects`). Without it the route uses the project `memos api` was
+started for. Only listed projects can be opened; the API never opens an arbitrary folder.
 """
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from memos import projects as registry
 from memos import service
 from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report
 from memos.security import validation as v
@@ -59,9 +64,30 @@ def _saved(r: service.SaveResult, response: Response) -> dict:
     return {"id": r.id, "duplicate": r.duplicate, "redacted": r.redacted, "superseded": r.superseded}
 
 
-def create_app(repo: str | Path) -> FastAPI:
-    store = Store(repo)
-    app = FastAPI(title="MEM-OS API", version="0.1.0",
+def create_app(repo: str | Path | None = None) -> FastAPI:
+    """repo: the default project (also added to the project list). None: only listed projects."""
+    default = registry.register(repo) if repo is not None else None
+    stores: dict[str, Store] = {}
+
+    def open_store(project: dict) -> Store:
+        if project["id"] not in stores:
+            stores[project["id"]] = Store(project["path"])
+        return stores[project["id"]]
+
+    def current(project: str | None = None) -> Store:
+        """The Store for ?project=<id>, or the default project."""
+        if project is None:
+            if default is None:
+                raise v.ValidationError("No project selected: add ?project=<id> (see /api/projects).")
+            return open_store(default)
+        entry = registry.find(project)
+        if entry is None or entry["id"] != project:
+            raise v.NotFoundError(f"Unknown project '{project}'. Add it with: memos projects add <folder>")
+        if not Path(entry["path"]).is_dir():
+            raise v.NotFoundError(f"The folder of project '{project}' no longer exists: {entry['path']}")
+        return open_store(entry)
+
+    app = FastAPI(title="MEM-OS API", version="0.2.0",
                   description="Project memory shared across AI coding assistants.")
     app.add_middleware(  # the dashboard may run on its own local dev port
         CORSMiddleware,
@@ -86,63 +112,82 @@ def create_app(repo: str | Path) -> FastAPI:
         problems = "; ".join(f"{'.'.join(map(str, err['loc'][1:]))}: {err['msg']}" for err in e.errors())
         return JSONResponse({"error": f"Malformed request: {problems}"}, status_code=400)
 
-    # ---- project ----------------------------------------------------------
+    # ---- projects -----------------------------------------------------------
+    @app.get("/api/projects")
+    def list_projects():
+        """Every listed project with a few counts, for the dashboard's Projects page."""
+        out = []
+        for p in registry.list_projects():
+            item = {**p, "default": default is not None and p["id"] == default["id"],
+                    "exists": Path(p["path"]).is_dir()}
+            if item["exists"]:
+                s = open_store(p)
+                active = s.list_memories(status="active")
+                times = [m["created_at"] for m in active[:1]] + [e["created_at"] for e in s.recent_events(1)]
+                item.update(memories=len(active), open_tasks=sum(1 for m in active if m["type"] == "task"),
+                            to_check=len(service.list_review(s)), last_activity=max(times, default=None))
+            out.append(item)
+        return out
+
     @app.get("/api/health")
-    def health():
-        return {"status": "ok", "project": store.repo.name, "repo": str(store.repo)}
+    def health(store: Store = Depends(current)):
+        entry = registry.find(str(store.repo))
+        return {"status": "ok", "project": store.repo.name, "repo": str(store.repo),
+                "id": entry["id"] if entry else None}
 
     # ---- memories -----------------------------------------------------------
     @app.get("/api/memories")
-    def list_memories(type: str | None = None, status: str = "active", confidence: str | None = None):
+    def list_memories(type: str | None = None, status: str = "active", confidence: str | None = None,
+                      store: Store = Depends(current)):
         """status=all returns every status (active, superseded, rejected, done)."""
         rows = store.list_memories(type=type, status=None if status == "all" else status, confidence=confidence)
         return [_row(r) for r in rows]
 
     @app.get("/api/memories/{id}")
-    def get_memory(id: int):
+    def get_memory(id: int, store: Store = Depends(current)):
         return _row(service.get_memory(store, id))
 
     @app.post("/api/memories", status_code=201)
-    def save_memory(body: MemoryIn, response: Response):
+    def save_memory(body: MemoryIn, response: Response, store: Store = Depends(current)):
         r = service.save_memory(store, body.type, body.content, body.source, body.confidence, body.supersedes)
         return _saved(r, response)
 
     @app.post("/api/memories/{old_id}/supersede")
-    def supersede(old_id: int, body: SupersedeIn):
+    def supersede(old_id: int, body: SupersedeIn, store: Store = Depends(current)):
         service.supersede(store, old_id, body.new_id)
         return _row(service.get_memory(store, old_id))
 
     # ---- tasks --------------------------------------------------------------
     @app.post("/api/tasks", status_code=201)
-    def add_task(body: TaskIn, response: Response):
+    def add_task(body: TaskIn, response: Response, store: Store = Depends(current)):
         return _saved(service.add_task(store, body.content, body.source), response)
 
     @app.patch("/api/tasks/{id}")
-    def update_task(id: int, body: TaskPatch):
+    def update_task(id: int, body: TaskPatch, store: Store = Depends(current)):
         redacted = service.update_task(store, id, body.status, body.content)
         return {**_row(service.get_memory(store, id)), "redacted": redacted}
 
     # ---- review queue ---------------------------------------------------------
     @app.get("/api/review")
-    def list_review():
+    def list_review(store: Store = Depends(current)):
         return [_row(r) for r in service.list_review(store)]
 
     @app.post("/api/review/{id}")
-    def resolve_review(id: int, body: ReviewIn):
+    def resolve_review(id: int, body: ReviewIn, store: Store = Depends(current)):
         redacted = service.resolve_review(store, id, body.action, body.content)
         return {**_row(service.get_memory(store, id)), "redacted": redacted}
 
     # ---- read-only ------------------------------------------------------------
     @app.get("/api/search")
-    def search(q: str, limit: int = 10):
+    def search(q: str, limit: int = 10, store: Store = Depends(current)):
         return [_row(r) for r in store.search(q, limit)]
 
     @app.get("/api/events")
-    def events(limit: int = 50):
+    def events(limit: int = 50, store: Store = Depends(current)):
         return [_row(e) for e in store.recent_events(limit)]
 
     @app.get("/api/handoff")
-    def handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS):
+    def handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS, store: Store = Depends(current)):
         """The brief plus its size stats (chars, est_tokens, included / candidates memories)."""
         return asdict(build_handoff_report(store, task, max(200, max_tokens)))
 

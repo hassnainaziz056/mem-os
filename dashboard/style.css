@@ -166,3 +166,17 @@ button:disabled { opacity: .5; cursor: default; }
 .brief p { margin: 4px 0; }
 
 .foot { margin-top: 28px; }
+
+/* projects */
+.top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.project-pick { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.project-pick select { font-weight: 600; max-width: 220px; }
+.projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.project-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.project-card:hover:not(:disabled) { border-color: var(--accent); }
+.project-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.project-card.missing { opacity: .6; }
+.project-title { font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: center; }
+.project-facts { font-size: 14px; }
+.project-card .mono { overflow-wrap: anywhere; }

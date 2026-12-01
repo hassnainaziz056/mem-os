@@ -3,11 +3,14 @@
 A static page (HTML + JavaScript, no build step) for viewing project memory. It talks only to the
 REST API started by `memos api` (Hasnain, `memos/api/app.py`); it never opens the SQLite file.
 
+Every other call carries `?project=<id>`, so each tab shows only the chosen project.
+
 It is written for someone who has never seen MEM-OS: plain words ("failed attempts", "not sure yet"),
 a short explanation on every tab, and events shown as sentences ("Edited `app/db.py`").
 
 | Tab | Shows | API calls |
 |-----|-------|-----------|
+| All projects | Every project in `memos projects`, with counts; click one to show it (also the Project picker at the top) | `GET /api/projects` |
 | Overview | What MEM-OS is, how it works in 4 steps, counts, latest activity | `GET /api/memories`, `GET /api/review`, `GET /api/events?limit=6` |
 | What it remembers | Notes by kind (decisions, tasks, rules, failed attempts, status notes), with a search box | `GET /api/memories?status=&confidence=`; kind and search filter in the browser |
 | What changed | The observer's timeline, grouped by day | `GET /api/events?limit=500`; file/folder, branch and kind filters run in the browser |
@@ -17,7 +20,7 @@ a short explanation on every tab, and events shown as sentences ("Edited `app/db
 ## Run
 Two terminals:
 ```bash
-memos --repo C:\path\to\your-project api                 # API on http://127.0.0.1:8765
+memos api                                               # API on http://127.0.0.1:8765, all projects
 python -m http.server 5173 --bind 127.0.0.1 --directory dashboard
 ```
 Open http://127.0.0.1:5173. For an API on another port: `http://127.0.0.1:5173/?api=http://127.0.0.1:9000`.
