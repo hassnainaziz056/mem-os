@@ -154,3 +154,13 @@ def test_save_by_rename_of_committed_file_is_modified(git_repo, tmp_path):
     watcher.step()
     got = {e["path"]: e["detail"] for e in events(watcher.store, "file_change")}
     assert got == {".gitignore": "modified", "src/new.py": "added"}
+
+
+def test_folder_without_git_records_file_changes_only(tmp_path):
+    """Beginners' projects often have no Git: watch must still work, just without commits."""
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    assert watcher.git is None
+    watcher.debouncer.add("main.py", "added")
+    watcher.step()
+    got = events(watcher.store, "file_change")
+    assert [(e["path"], e["detail"], e["branch"]) for e in got] == [("main.py", "added", None)]
