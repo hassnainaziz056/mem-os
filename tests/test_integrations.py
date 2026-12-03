@@ -26,7 +26,7 @@ def cli(repo, *args):
 def test_init_writes_all_files(tmp_path):
     out = cli(tmp_path, "init")
     for path in ["CLAUDE.md", ".mcp.json", ".cursor/rules/mem-os.mdc", ".cursor/mcp.json", "AGENTS.md",
-                 ".agent/rules/mem-os.md"]:
+                 ".agent/rules/mem-os.md", ".vscode/mcp.json", ".kilo/kilo.json"]:
         assert f"wrote     {path}" in out
         assert (tmp_path / path).exists()
     claude = json.loads((tmp_path / ".mcp.json").read_text())["mcpServers"]["mem-os"]
@@ -37,14 +37,29 @@ def test_init_writes_all_files(tmp_path):
     assert "alwaysApply: true" in (tmp_path / ".cursor/rules/mem-os.mdc").read_text()
     assert "build_handoff" in (tmp_path / "CLAUDE.md").read_text()
     ignored = (tmp_path / ".gitignore").read_text().splitlines()
-    assert {".memos/", ".mcp.json", ".cursor/mcp.json"} <= set(ignored)
+    assert {".memos/", ".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".kilo/kilo.json"} <= set(ignored)
+
+
+def test_init_connects_vscode_copilot_and_kilo_code(tmp_path):
+    """Free assistants: VS Code's own MCP format (Copilot) and Kilo Code's kilo.json format."""
+    (tmp_path / ".vscode").mkdir()
+    (tmp_path / ".vscode/mcp.json").write_text(json.dumps({"servers": {"github": {"type": "http", "url": "x"}}}))
+    cli(tmp_path, "init")
+    vscode = json.loads((tmp_path / ".vscode/mcp.json").read_text())["servers"]
+    assert vscode["github"] == {"type": "http", "url": "x"}  # other servers are kept
+    assert vscode["mem-os"]["type"] == "stdio" and vscode["mem-os"]["command"] == sys.executable
+    assert vscode["mem-os"]["args"][-1] == "serve" and vscode["mem-os"]["env"] == {"MEMOS_SOURCE": "copilot"}
+    kilo = json.loads((tmp_path / ".kilo/kilo.json").read_text())["mcp"]["mem-os"]
+    assert kilo["type"] == "local" and kilo["enabled"] is True
+    assert kilo["command"][0] == sys.executable and kilo["command"][-1] == "serve"
+    assert kilo["environment"] == {"MEMOS_SOURCE": "kilo-code"}
 
 
 def test_init_twice_changes_nothing(tmp_path):
     cli(tmp_path, "init")
     before = {p: (tmp_path / p).read_text() for p in ["CLAUDE.md", ".mcp.json", ".gitignore"]}
     out = cli(tmp_path, "init")
-    assert "wrote" not in out and out.count("unchanged") == 6
+    assert "wrote" not in out and out.count("unchanged") == 8
     assert before == {p: (tmp_path / p).read_text() for p in before}
 
 

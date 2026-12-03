@@ -20,14 +20,17 @@ memos --repo C:\path\to\your-project init
 memos --repo C:\path\to\your-project watch      # record Git/file events until Ctrl+C
 memos --repo C:\path\to\your-project timeline --path src/auth --branch main --limit 50
 ```
-`init` creates the database and connects the project to both assistants:
+`init` creates the database and connects the project to every supported assistant:
 
 | File | For | Commit it? |
 |------|-----|------------|
 | `CLAUDE.md` (MEM-OS block) | Claude Code: when to read and save memory | yes |
-| `.cursor/rules/mem-os.mdc` | Cursor: the same rules, always on | yes |
+| `AGENTS.md` (MEM-OS block) | the same rules for Antigravity, VS Code + Copilot and Kilo Code | yes |
+| `.cursor/rules/mem-os.mdc`, `.agent/rules/mem-os.md` | Cursor and Antigravity: the same rules, always on | yes |
 | `.mcp.json` | Claude Code MCP config, labelled `claude-code` | no (machine paths, git-ignored) |
 | `.cursor/mcp.json` | Cursor MCP config, labelled `cursor` | no (machine paths, git-ignored) |
+| `.vscode/mcp.json` | VS Code (GitHub Copilot agent mode), labelled `copilot` | no (machine paths, git-ignored) |
+| `.kilo/kilo.json` | Kilo Code, labelled `kilo-code` | no (machine paths, git-ignored) |
 
 Running `init` again is safe: unchanged files are left alone, other MCP servers in the config files are kept,
 and text outside the MEM-OS block of an existing `CLAUDE.md` is never touched.
@@ -36,6 +39,19 @@ and text outside the MEM-OS block of an existing `CLAUDE.md` is never touched.
 `claude mcp list` should show `mem-os ... Connected`.
 
 **Cursor:** open the project folder, go to Settings > MCP (Tools & Integrations) and turn on `mem-os` (10 tools).
+
+### Free assistants (no subscription)
+MEM-OS is meant for developers who cannot pay for Claude Code or Cursor. Three free options work with it,
+and they share one memory, so when one free allowance runs out you continue in the next:
+
+| Assistant | Free how | Turn MEM-OS on |
+|-----------|----------|----------------|
+| Antigravity | free tier | `memos antigravity` once (see "Several projects") |
+| VS Code + GitHub Copilot Free | monthly allowance; students get Pro free via GitHub Education | open `.vscode/mcp.json`, click **Start** above `mem-os`, then use Copilot Chat in **Agent** mode |
+| VS Code + Kilo Code extension | free models ("Auto Free" in the model picker) | reload VS Code; approve the `mem-os` tools the first time (**Approve Always**) |
+
+Copilot and Kilo Code both read the rules from `AGENTS.md`. Free allowances and free models change
+often; check the provider's page.
 
 Every memory records which assistant saved it: the label in the config, else the name the MCP client reports.
 

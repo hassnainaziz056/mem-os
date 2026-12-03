@@ -1,7 +1,8 @@
 """Files that connect a project to MEM-OS: assistant rules and MCP configs.
 
 `memos init` writes them. One rules text is rendered for Claude Code (CLAUDE.md),
-Cursor (.cursor/rules/mem-os.mdc) and Antigravity (AGENTS.md, .agent/rules/mem-os.md). It ends
+Cursor (.cursor/rules/mem-os.mdc), Antigravity (AGENTS.md, .agent/rules/mem-os.md), and
+VS Code with GitHub Copilot or Kilo Code (both read AGENTS.md). It ends
 with the project's MEM-OS name, so an assistant whose MEM-OS server serves every project
 (Antigravity: `memos antigravity`) tells it which one. Writing is idempotent and never touches text
 outside the MEM-OS block of an existing CLAUDE.md or AGENTS.md.
@@ -88,6 +89,34 @@ def _write_mcp_config(path: Path, repo: Path, source: str) -> bool:
     return _write_if_changed(path, json.dumps(data, indent=2) + "\n")
 
 
+def _write_json_entry(path: Path, key: str, entry: dict) -> bool:
+    """Set data[key]["mem-os"] = entry in a JSON file, keeping everything else in it."""
+    data = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError:
+            raise SystemExit(f"{path} is not valid JSON; fix or delete it, then run `memos init` again.")
+    data.setdefault(key, {})["mem-os"] = entry
+    return _write_if_changed(path, json.dumps(data, indent=2) + "\n")
+
+
+def _server_command(repo: Path) -> list[str]:
+    return [sys.executable, "-m", "memos.cli", "--repo", str(repo), "serve"]
+
+
+def vscode_entry(repo: Path) -> dict:
+    """VS Code (GitHub Copilot agent mode) format: .vscode/mcp.json, top-level `servers`."""
+    cmd = _server_command(repo)
+    return {"type": "stdio", "command": cmd[0], "args": cmd[1:], "env": {"MEMOS_SOURCE": "copilot"}}
+
+
+def kilo_entry(repo: Path) -> dict:
+    """Kilo Code format: kilo.json, top-level `mcp`, command as one list."""
+    return {"type": "local", "command": _server_command(repo), "environment": {"MEMOS_SOURCE": "kilo-code"},
+            "enabled": True}
+
+
 def install(repo: str | Path) -> dict[str, bool]:
     """Write all integration files. Returns {relative path: changed?}."""
     from memos import projects as registry
@@ -100,6 +129,8 @@ def install(repo: str | Path) -> dict[str, bool]:
         ".cursor/mcp.json": _write_mcp_config(repo / ".cursor/mcp.json", repo, "cursor"),
         "AGENTS.md": _write_block(repo / "AGENTS.md", rules),
         ".agent/rules/mem-os.md": _write_if_changed(repo / ".agent/rules/mem-os.md", rules),
+        ".vscode/mcp.json": _write_json_entry(repo / ".vscode/mcp.json", "servers", vscode_entry(repo)),
+        ".kilo/kilo.json": _write_json_entry(repo / ".kilo/kilo.json", "mcp", kilo_entry(repo)),
     }
     return results
 

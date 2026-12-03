@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Fira+Sans:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="top">
@@ -156,8 +156,8 @@
 
     <!-- ================= Handoff ================= -->
     <section id="tab-handoff" role="tabpanel" hidden>
-      <p class="lead">This is exactly what the <b>next AI assistant</b> reads when it takes over. Claude Code,
-        Cursor and Antigravity fetch it by themselves. For ChatGPT or any other chat, press <b>Copy text</b>
+      <p class="lead">This is exactly what the <b>next AI assistant</b> reads when it takes over. Claude Code, Cursor, Antigravity,
+        Copilot and Kilo Code fetch it by themselves. For ChatGPT or any other chat, press <b>Copy text</b>
         and paste it at the start of the chat.</p>
       <form class="filters" id="handoff-form">
         <label class="grow">What do you want to work on next? (optional)
@@ -190,8 +190,15 @@
         </details>
         <details>
           <summary>I switched to another AI. How does it get the notes?</summary>
-          <p>Claude Code, Cursor and Antigravity read the notes by themselves when they start. For ChatGPT,
+          <p>Claude Code, Cursor, Antigravity, Copilot and Kilo Code read the notes by themselves when they start. For ChatGPT,
             open "Handoff brief", press "Copy text" and paste it as your first message.</p>
+        </details>
+        <details>
+          <summary>I can't pay for Claude Code or Cursor. What can I use?</summary>
+          <p>Three free assistants work with MEM-OS and share the same memory: <b>Antigravity</b> (free tier),
+            <b>VS Code with GitHub Copilot Free</b>, and <b>VS Code with the Kilo Code extension</b> (free models).
+            <code>memos init</code> sets up all of them. When one runs out of free use, open the project in the next
+            one: it reads the same notes and continues.</p>
         </details>
         <details>
           <summary>Are my passwords or API keys saved?</summary>
@@ -215,6 +222,6 @@
   <footer class="foot muted small">This page only shows information, except the buttons on "Needs your check".
     Data comes from MEM-OS on your computer (<span id="api-addr"></span>).</footer>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

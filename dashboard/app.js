@@ -196,7 +196,7 @@ function dayHeading(iso) {
 function who(source) {
   if (!source) return "unknown";
   const names = { "claude-code": "Claude Code", "claude-desktop": "Claude app", cursor: "Cursor", chatgpt: "ChatGPT",
-                  antigravity: "Antigravity", dashboard: "you (dashboard)", developer: "the developer", cli: "the command line" };
+                  antigravity: "Antigravity", copilot: "GitHub Copilot", "kilo-code": "Kilo Code", dashboard: "you (dashboard)", developer: "the developer", cli: "the command line" };
   return source.replace(/^[a-z-]+/, (w) => names[w] || w);
 }
 

@@ -14,7 +14,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="memos")
     parser.add_argument("--repo", default=".", help="project repository (default: current folder)")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    i = sub.add_parser("init", help="create .memos/ and the Claude Code / Cursor rules and MCP configs")
+    i = sub.add_parser("init", help="create .memos/ and connect Claude Code, Cursor, Antigravity, "
+                                    "VS Code (Copilot) and Kilo Code to this project")
     i.add_argument("--no-assistant-files", action="store_true", help="only create the database")
     h = sub.add_parser("handoff", help="print or export the handoff brief")
     h.add_argument("--task", help="current task, to focus the brief")
@@ -130,7 +131,8 @@ def main() -> None:
         gitignore = store.repo / ".gitignore"
         existing = gitignore.read_text() if gitignore.exists() else ""
         # the database, and MCP configs that hold this machine's absolute paths, stay out of git
-        missing = [p for p in (".memos/", ".mcp.json", ".cursor/mcp.json") if p not in existing.splitlines()]
+        missing = [p for p in (".memos/", ".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json",
+                                                 ".kilo/kilo.json") if p not in existing.splitlines()]
         if missing:
             sep = "\n" if existing and not existing.endswith("\n") else ""
             gitignore.write_text(existing + sep + "\n".join(missing) + "\n")
@@ -139,7 +141,10 @@ def main() -> None:
         if not args.no_assistant_files:
             for path, changed in integrations.install(store.repo).items():
                 print(f"  {'wrote    ' if changed else 'unchanged'} {path}")
-            print("Open the project in Claude Code or Cursor and approve the `mem-os` MCP server.")
+            print("Open the project in your assistant and turn on the `mem-os` MCP server:\n"
+                  "  Claude Code / Cursor: approve it when asked\n"
+                  "  VS Code (Copilot): open .vscode/mcp.json and click Start, then use Agent mode\n"
+                  "  Kilo Code: reload VS Code; approve the mem-os tools the first time")
     elif args.cmd == "handoff":
         if args.for_ == "chatgpt":
             text = integrations.chatgpt_export(store, args.task, args.max_tokens)
