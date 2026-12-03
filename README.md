@@ -17,7 +17,7 @@ pytest -q
 ## Use it on a project
 ```bash
 memos --repo C:\path\to\your-project init
-memos --repo C:\path\to\your-project watch      # record Git/file events until Ctrl+C
+memos --repo C:\path\to\your-project watch      # record file changes (+ commits/branches if it uses Git) until Ctrl+C
 memos --repo C:\path\to\your-project timeline --path src/auth --branch main --limit 50
 ```
 `init` creates the database and connects the project to every supported assistant:
@@ -125,18 +125,28 @@ Open http://127.0.0.1:8765/docs for interactive docs of every endpoint.
 It only listens on 127.0.0.1 because it has no login; never expose it to a network.
 The REST API and the MCP tools use the same rules (`memos/service.py`) and the same database.
 
+## Dashboard (for people, not assistants)
+Two terminals, keep both open:
+```bash
+memos api
+python -m http.server 5173 --bind 127.0.0.1 --directory dashboard
+```
+Open http://127.0.0.1:5173. Written for beginners: a setup checklist with copy-paste commands,
+"The story so far" in plain English, every project's notes, what changed, notes to check, the
+handoff brief, and a Help tab that explains every word. Details: [dashboard/README.md](dashboard/README.md).
+
 ## Code layout
 | Folder              | What                                   | Owner   | Status |
 |---------------------|----------------------------------------|---------|--------|
 | `memos/storage/`    | SQLite memories + events, supersede    | Hammad  | v0.1 working |
-| `memos/retrieval/`  | embeddings + vector search             | Hammad  | todo (keyword search for now) |
+| `memos/retrieval/`  | embeddings + vector search             | Hammad  | working: sentence-transformers embeddings + cosine similarity, keyword fallback if the model can't load |
 | `memos/service.py`  | shared rules for MCP + REST            | Hasnain | working |
 | `memos/mcp/`        | MCP tools for assistants               | Hasnain | 10 tools |
 | `memos/api/`        | REST API for the dashboard             | Hasnain | working |
 | `memos/integrations.py` | assistant rules, MCP configs, ChatGPT export | Hasnain | working |
 | `memos/security/`   | secret filter + validation             | Hasnain | 40/40 on test set |
 | `memos/handoff/`    | Handoff Builder                        | Hasnain | v2: budget + ranking |
-| `memos/observer/`   | Git/file watcher → events              | Ali     | v0.1 working (watchdog + GitPython) |
+| `memos/observer/`   | Git/file watcher → events              | Ali     | working (watchdog + GitPython); folders without Git: file changes only |
 | `memos/timeline/`   | event timeline queries (`memos timeline`) | Ali  | v0.1 working |
 | `memos/export/`     | Obsidian vault export (`memos obsidian`) | Hasnain | working |
 | `dashboard/`        | memory/timeline viewer (uses REST API) | Ali     | working, see `dashboard/README.md` |
