@@ -20,6 +20,7 @@ const ICONS = {
   pencil: [["path", "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"], ["path", "m15 5 4 4"]],
   trash: [["path", "M3 6h18"], ["path", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"], ["path", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"]],
   commit: [["circle", { cx: 12, cy: 12, r: 3 }], ["path", "M3 12h6"], ["path", "M15 12h6"]],
+  upload: [["path", "M12 15V3"], ["path", "m7 8 5-5 5 5"], ["path", "M5 21h14"]],
   branch: [["path", "M6 3v12"], ["circle", { cx: 18, cy: 6, r: 3 }], ["circle", { cx: 6, cy: 18, r: 3 }], ["path", "M18 9a9 9 0 0 1-9 9"]],
   folder: [["path", "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"]],
   done: [["circle", { cx: 12, cy: 12, r: 10 }], ["path", "m9 12 2 2 4-4"]],
@@ -40,6 +41,8 @@ const ICONS = {
   bot: [["path", "M12 8V4H8"], ["rect", { x: 4, y: 8, width: 16, height: 12, rx: 2 }], ["path", "M2 14h2"], ["path", "M20 14h2"], ["path", "M15 13v2"], ["path", "M9 13v2"]],
   lock: [["rect", { x: 3, y: 11, width: 18, height: 11, rx: 2 }], ["path", "M7 11V7a5 5 0 0 1 10 0v4"]],
   dot: [["circle", { cx: 12, cy: 12, r: 4 }]],
+  moon: [["path", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"]],
+  sun: [["circle", { cx: 12, cy: 12, r: 4 }], ["path", "M12 2v2"], ["path", "M12 20v2"], ["path", "m4.93 4.93 1.41 1.41"], ["path", "m17.66 17.66 1.41 1.41"], ["path", "M2 12h2"], ["path", "M20 12h2"], ["path", "m6.34 17.66-1.41 1.41"], ["path", "m19.07 4.93-1.41 1.41"]],
 };
 
 function icon(name, cls = "") {
@@ -89,7 +92,8 @@ const GLOSSARY = [
   ["review", "Needs your check", "Notes the assistant was not sure about. You say yes (keep it) or no (discard it)."],
   ["layers", "Replaced (superseded)", "An old note that a newer note corrected. It is kept as history, but the next assistant ignores it."],
   ["done", "Confidence", "How sure the assistant was: Confirmed (checked), Probably right, or Not sure yet."],
-  ["commit", "Commit", "A saved version of your code in Git, like a save point in a game. You can always go back to it."],
+  ["commit", "Commit", "A saved version of your code in Git, like a save point in a game. It is saved on this computer only. You can always go back to it."],
+  ["upload", "Push", "Sends your commits to the online copy of the project (for example GitHub), so others and other computers can see them."],
   ["branch", "Branch", "A separate copy of the work in Git, where you can try something without breaking the main version."],
   ["terminal", "Terminal", "The text window where you type commands such as memos init (PowerShell on Windows, Terminal on Mac)."],
   ["lock", "MCP", "The standard way AI assistants connect to tools like MEM-OS. You don't need to touch it: memos init sets it up."],
@@ -121,9 +125,13 @@ async function api(path, options = {}) {
   return body;
 }
 
-function showMessage(text, kind = "info") {
+// action: optional { label, run } shown as a link after the text (e.g. Undo)
+function showMessage(text, kind = "info", action = null) {
   const box = $("#message");
   box.textContent = text;
+  if (text && action) {
+    box.append(el("button", { type: "button", class: "msg-action", onclick: action.run }, action.label));
+  }
   box.className = "message " + kind;
   box.hidden = !text;
 }
@@ -176,7 +184,7 @@ function ago(iso) {
   if (s < 604800) return plural(Math.round(s / 86400), "day") + " ago";
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, word) => `${n} ${n === 1 ? word : /[^aeiou]y$/.test(word) ? word.slice(0, -1) + "ies" : word + "s"}`;
 const fullTime = (iso) => { const d = toDate(iso); return d && !isNaN(d) ? d.toLocaleString() : ""; };
 const clock = (iso) => { const d = toDate(iso); return d && !isNaN(d) ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""; };
 const newestFirst = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
@@ -196,7 +204,7 @@ function dayHeading(iso) {
 function who(source) {
   if (!source) return "unknown";
   const names = { "claude-code": "Claude Code", "claude-desktop": "Claude app", cursor: "Cursor", chatgpt: "ChatGPT",
-                  antigravity: "Antigravity", copilot: "GitHub Copilot", "kilo-code": "Kilo Code", dashboard: "you (dashboard)", developer: "the developer", cli: "the command line" };
+                  antigravity: "Antigravity", copilot: "GitHub Copilot", "kilo-code": "Kilo Code", opencode: "OpenCode", dashboard: "you (dashboard)", developer: "the developer", cli: "the command line" };
   return source.replace(/^[a-z-]+/, (w) => names[w] || w);
 }
 
@@ -224,8 +232,14 @@ function describeEvent(e) {
     return { icon: name, tone: e.detail === "deleted" ? "bad" : "", text: [verb + " the file ", el("code", {}, e.path || "a file")] };
   }
   if (e.kind === "commit") {
-    return { icon: "commit", tone: "good", text: ["Saved a version of the code (commit): ", el("q", {}, e.detail || "(no message)"), " ",
-      el("span", { class: "muted mono", title: "Commit id" }, (e.commit_hash || "").slice(0, 7))] };
+    return { icon: "commit", tone: "good", text: ["Committed (saved on this computer): ", el("q", {}, e.detail || "(no message)"), " ",
+      el("span", { class: "muted mono", title: "Commit id" }, (e.commit_hash || "").slice(0, 7)),
+      e.online === true ? el("span", { class: "muted small" }, " · on GitHub") : "",
+      e.online === false ? el("span", { class: "muted small" }, " · not on GitHub yet") : ""] };
+  }
+  if (e.kind === "push") {
+    return { icon: "upload", tone: "good", text: ["Pushed to GitHub: ", e.detail || "commits now online", " ",
+      el("span", { class: "muted mono", title: "Online copy and newest commit" }, `${e.path || ""} ${(e.commit_hash || "").slice(0, 7)}`.trim())] };
   }
   if (e.kind === "branch_switch") {
     const from = (e.detail || "").replace(/^from\s+/, "");
@@ -290,79 +304,485 @@ function renderSetup({ running, hasProject, notes, events }) {
   box.replaceChildren(details);
 }
 
-// ---- overview: the story so far --------------------------------------------
-function storyItem(m) {
-  return el("li", {},
-    el("span", { class: "story-text" }, m.content),
-    el("span", { class: "muted small" }, ` · ${who(m.source)}, ${ago(m.created_at)}`),
-    m.confidence === "needs_review" ? el("span", { class: "badge conf-needs_review", title: CONFIDENCE.needs_review.help }, "not sure yet") : null);
+// ---- overview: motion helpers ------------------------------------------------
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let heroRun = 0; // a newer render cancels an older typing animation
+
+function animateCount(node, to) {
+  const from = Number(node.dataset.count) || 0;
+  node.dataset.count = to;
+  if (REDUCED.matches || from === to) { node.textContent = String(to); return; }
+  const start = performance.now(), dur = 900;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / dur);
+    node.textContent = String(Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3))));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  // rAF pauses in background tabs: always land on the real number.
+  setTimeout(() => { if (node.dataset.count === String(to)) node.textContent = String(to); }, dur + 150);
 }
 
-function renderStory(mems) {
-  const box = $("#story");
-  const of = (t) => mems.filter((m) => m.type === t).sort(newestFirst);
-  const latestState = of("state_note")[0];
-  const parts = [
-    { key: "state_note", title: "Where things stand", tone: "info", rows: latestState ? [latestState] : [],
-      none: "No status note yet." },
-    { key: "task", title: "What to do next", tone: "accent", rows: of("task").slice(0, 3), more: of("task").length - 3,
-      none: "No open tasks." },
-    { key: "error", title: "Don't try these again", tone: "bad", rows: of("error").slice(0, 3), more: of("error").length - 3,
-      none: "Nothing has failed so far." },
-    { key: "requirement", title: "Rules to follow", tone: "", rows: of("requirement").slice(0, 3), more: of("requirement").length - 3,
-      none: "No rules saved." },
-    { key: "decision", title: "Decisions made", tone: "", rows: of("decision").slice(0, 3), more: of("decision").length - 3,
-      none: "No decisions saved." },
-  ];
-  if (!mems.length) {
-    return box.replaceChildren(empty("No story yet: no assistant has saved a note for this project.",
-      "Open the project in Claude Code, Cursor or Antigravity and ask it to work. Its notes show up here."));
+async function typeInto(node, text, run) {
+  if (REDUCED.matches) { node.textContent = text; return; }
+  const caret = el("span", { class: "caret", "aria-hidden": "true" }, "▌");
+  for (let i = 1; i <= text.length; i++) {
+    if (run !== heroRun) return;
+    node.replaceChildren(text.slice(0, i), caret);
+    await wait(28 + Math.random() * 40);
   }
-  box.replaceChildren(...parts.map((p) => el("section", { class: `story-part card tone-${p.tone || "plain"}` },
-    el("h4", {}, icon(TYPES[p.key].icon), p.title),
-    p.rows.length ? el("ul", {}, ...p.rows.map(storyItem)) : el("p", { class: "muted small" }, p.none),
-    p.more > 0 ? el("button", { type: "button", class: "link", onclick: () => { memoryType = p.key; openTab("memories"); } },
-      `See all ${plural(p.rows.length + p.more, TYPES[p.key].one.toLowerCase())}`, icon("arrow")) : null)));
+  node.replaceChildren(text);
+}
+
+// Background texture for the hero: a field of characters (decoration only, aria-hidden).
+function drawAscii(seed) {
+  const chars = " .:-=+*#%@";
+  const rows = [];
+  for (let y = 0; y < 44; y++) {
+    let row = "";
+    for (let x = 0; x < 120; x++) {
+      const v = Math.sin(x / 7 + seed) * Math.cos(y / 5 - seed / 2) + Math.sin((x + y) / 11);
+      row += chars[Math.max(0, Math.min(chars.length - 1, Math.floor((v + 2) / 4 * chars.length)))];
+    }
+    rows.push(row);
+  }
+  $("#ascii").textContent = rows.join("\n");
+}
+
+// ---- overview: hero ------------------------------------------------------------
+// The hero speaks plain language: a welcome line, then up to three cards (what to do next,
+// what not to retry, the last change). Each card opens to the full note, a fixed hint
+// explaining that kind of memory, and buttons. Every word of a card comes from real data,
+// except the fixed hints, which describe the kind and never the content.
+const HINTS = {
+  task: "A task is work an assistant started but hasn't finished. The next assistant should continue it.",
+  error: "A failed attempt is something an assistant tried that didn't work. It's saved so nobody wastes time on it again.",
+  state_note: "A status note says where the work stands right now: what works, what's half-done and what's broken.",
+  decision: "A decision is a choice that was made, with the reason. The next assistant should follow it.",
+  requirement: "A rule is something the project must always (or never) do.",
+  event: "MEM-OS writes down every file change and saved version (commit) by itself, so you can see what happened while you were away.",
+};
+const KIND_COLOR = { task: "task", error: "error", state_note: "state", decision: "decision", requirement: "requirement" };
+
+// First sentence or clause of the real note, without the bracketed technical detail.
+function summary(text) {
+  let s = String(text || "").split(/(?<=[.;!?])\s+|;\s*/)[0].replace(/\s*\([^)]*\)/g, "").replace(/[.;]+$/, "").trim();
+  if (s.length > 150) s = s.slice(0, 150).replace(/\s+\S*$/, "") + "…";
+  return s;
+}
+
+let heroCardSeq = 0;
+function heroCard({ tone, iconName, tag, sum, hint, full, meta, actions }) {
+  const id = `hero-card-${++heroCardSeq}`;
+  const body = el("div", { class: "hc-body", id, hidden: "" },
+    el("p", { class: "hc-hint" }, icon("help"), hint),
+    full ? el("p", { class: "hc-full" }, el("span", { class: "hc-label" }, "Full note"), full) : null,
+    el("p", { class: "hc-meta" }, meta),
+    actions.length ? el("div", { class: "hc-acts" }, ...actions) : null);
+  const head = el("button", { type: "button", class: "hc-head", "aria-expanded": "false", "aria-controls": id },
+    el("span", { class: "hc-icon" }, icon(iconName)),
+    el("span", { class: "hc-text" }, el("span", { class: "hc-tag" }, tag), el("span", { class: "hc-sum" }, sum)),
+    el("span", { class: "hc-chev", "aria-hidden": "true" }, icon("arrow")));
+  head.addEventListener("click", () => {
+    const open = head.getAttribute("aria-expanded") !== "true";
+    head.setAttribute("aria-expanded", String(open));
+    body.hidden = !open;
+  });
+  return el("article", { class: `hcard ht-${tone}` }, head, body);
+}
+
+function memoryCardFor(m, tag) {
+  const t = TYPES[m.type] || { one: m.type, label: "memories", icon: "dot" };
+  const conf = (CONFIDENCE[m.confidence] || { label: m.confidence }).label.toLowerCase();
+  const replaces = mapRows.filter((o) => o.superseded_by === m.id).map((o) => `replaces #${o.id}`);
+  return heroCard({
+    tone: KIND_COLOR[m.type] || "plain", iconName: t.icon, tag, sum: summary(m.content), hint: HINTS[m.type] || "",
+    full: m.content,
+    meta: [`${t.one} #${m.id}`, conf, `saved by ${who(m.source)}`, ago(m.created_at), ...replaces].join(" · "),
+    actions: [
+      el("button", { type: "button", class: "pill outline-light sm", onclick: () => focusMapNode(m.id) }, "Show on map"),
+      el("button", { type: "button", class: "pill outline-light sm", onclick: () => { memoryType = m.type; openTab("memories"); } }, `All ${t.label.toLowerCase()}`),
+    ],
+  });
+}
+
+async function renderHero({ name, active, events }) {
+  const run = ++heroRun;
+  const cmd = $("#hero-cmd"), out = $("#hero-out");
+  out.replaceChildren();
+  $("#hero-lead").replaceChildren("Here's where ", el("b", {}, name), " stands, so you and your AI can pick up where you left off.");
+  cmd.setAttribute("aria-label", `memos connect ${name}`);
+  await typeInto(cmd, `let memory = memos.connect("${name}");`, run);
+  if (run !== heroRun) return;
+  const of = (t) => active.filter((m) => m.type === t).sort(newestFirst);
+  const cards = [];
+  const task = of("task")[0], state = of("state_note")[0], err = of("error")[0];
+  if (task) cards.push(memoryCardFor(task, "Do this next"));
+  else if (state) cards.push(memoryCardFor(state, "Where things stand"));
+  if (err) cards.push(memoryCardFor(err, "Don't try this again"));
+  const last = events[0];
+  if (last) {
+    const d = describeEvent(last);
+    cards.push(heroCard({
+      tone: "plain", iconName: d.icon, tag: `Last change · ${ago(last.created_at)}`, sum: el("span", {}, d.text), hint: HINTS.event, full: null,
+      meta: [last.branch ? `branch ${last.branch}` : "", fullTime(last.created_at)].filter(Boolean).join(" · "),
+      actions: [el("button", { type: "button", class: "pill outline-light sm", onclick: () => openTab("timeline") }, "See everything that changed")],
+    }));
+  }
+  if (!cards.length) {
+    out.append(el("div", { class: "hcard empty-card" }, el("p", {}, "Nothing saved yet."),
+      el("p", { class: "small muted" }, "Open this project in Claude Code, Cursor or Antigravity and ask it to work. Its notes show up here.")));
+    return;
+  }
+  for (const c of cards) {
+    if (run !== heroRun) return;
+    out.append(c);
+    if (!REDUCED.matches) await wait(180);
+  }
+}
+
+// ---- overview: what the next assistant reads ---------------------------------------
+function kindLabel(m) {
+  return m.status === "active" ? (TYPES[m.type]?.one || m.type) : `${TYPES[m.type]?.one || m.type}, ${STATUS[m.status] || m.status}`;
+}
+
+function renderNext(all, active, brief) {
+  animateCount($("#count-active"), active.length);
+  $("#count-active-note").textContent = active.length === 1 ? "current memory the next assistant reads" : "current memories the next assistant reads";
+  // One bar per CURRENT memory, so the bars always match the big number. Old ones are only mentioned below.
+  const bars = [...active].sort((a, b) => a.id - b.id).map((m, i) => el("button", {
+    type: "button", class: `b labelled k-${m.type}`, style: `--i:${i}`,
+    "aria-label": `Memory #${m.id}: ${kindLabel(m)}. Show it on the map.`, title: `#${m.id} · ${m.content}`,
+    onclick: () => { focusMapNode(m.id); },
+  }, el("span", { "aria-hidden": "true" }, TYPES[m.type]?.one || m.type)));
+  const code = $("#memory-barcode");
+  code.replaceChildren(...bars);
+  code.setAttribute("role", bars.length ? "group" : "img");
+  code.setAttribute("aria-label", bars.length ? "One bar per current memory" : "No memories yet");
+  const old = all.length - active.length;
+  const note = $("#barcode-note");
+  if (!all.length) note.replaceChildren("// no memories saved yet");
+  else note.replaceChildren("// click a bar to find that memory on the map",
+    old ? el("br") : null,
+    old ? el("button", { type: "button", class: "link small", onclick: () => {
+      $("#memory-filters [name=status]").value = "superseded"; memoryType = ""; openTab("memories");
+    } }, `+ ${old} older ${old === 1 ? "memory was" : "memories were"} replaced and kept only as history`) : null);
+  const meter = $("#token-meter");
+  if (brief) {
+    // The bar spans the most the brief may grow to (6,000), with a tick at every 1,500-token step.
+    const ceiling = brief.ceiling || brief.max_tokens;
+    const pct = Math.min(100, Math.round((brief.est_tokens / ceiling) * 100));
+    const fmt = (n) => n.toLocaleString();
+    $("#token-text").textContent = `${fmt(brief.est_tokens)} / ${fmt(brief.max_tokens)} tokens`;
+    const steps = Math.round(ceiling / (brief.max_tokens / (brief.step || 1)));
+    meter.style.setProperty("--steps", brief.auto ? steps : 1);
+    $("#token-note").textContent = brief.auto
+      ? `// size ${brief.step} of ${steps}: it grows by ${fmt(brief.max_tokens / brief.step)} tokens when more memories need room, up to ${fmt(ceiling)}`
+      : `// fixed size of ${fmt(brief.max_tokens)} tokens`;
+    meter.setAttribute("aria-valuemax", ceiling);
+    meter.setAttribute("aria-valuenow", brief.est_tokens);
+    requestAnimationFrame(() => { meter.firstElementChild.style.width = pct + "%"; });
+  } else {
+    $("#token-text").textContent = "not built";
+    $("#token-note").textContent = "";
+    meter.firstElementChild.style.width = "0";
+  }
+}
+
+// ---- overview: matrix --------------------------------------------------------------
+function renderMatrix(active, events) {
+  const rows = Object.entries(TYPES).map(([key, t]) => {
+    const n = active.filter((m) => m.type === key).length;
+    return el("button", { type: "button", class: "kind-row" + (n ? "" : " zero"),
+      "aria-label": `${t.label}: ${n}. Open these memories.`,
+      onclick: () => { memoryType = key; openTab("memories"); } },
+      t.label, el("span", { class: `n k-${key}` }, String(n)), el("span", { class: "why" }, t.help.split(".")[0]));
+  });
+  $("#kind-matrix").replaceChildren(...rows);
+  const by = {};
+  for (const m of active) { const w = who(m.source); by[w] = (by[w] || 0) + 1; }
+  const src = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  $("#source-matrix").replaceChildren(...(src.length
+    ? src.map(([w, n]) => el("div", { class: "source-row" }, w, el("span", { class: "n" }, `×${n}`)))
+    : [el("p", { class: "muted small" }, "No assistant has saved a memory yet.")]));
+  renderEventStrip(events);
+}
+
+// ---- overview: recent changes strip (one bar per change, click for details) ----------
+const EV_KIND = {
+  saved: ["Committed (saved on this computer)", "committed (saved on this computer)"],
+  pushed: ["Pushed to GitHub", "pushed to GitHub"],
+  edited: ["File edited", "file edited"],
+  created: ["File created", "file created"],
+  deleted: ["File deleted", "file deleted"],
+  branch: ["Switched branch", "branch switch"],
+};
+function evCategory(e) {
+  if (e.kind === "commit") return "saved";
+  if (e.kind === "push") return "pushed";
+  if (e.kind === "branch_switch") return "branch";
+  return { added: "created", deleted: "deleted" }[e.detail] || "edited";
+}
+function evText(e, cat) {
+  if (cat === "saved") return `“${e.detail || "(no message)"}”`;
+  if (cat === "pushed") return `${e.detail || "Commits now online"} (${e.path || "online copy"})`;
+  if (cat === "branch") return `Now on branch ${e.branch || "?"}`;
+  return `${{ edited: "Edited", created: "Created", deleted: "Deleted" }[cat]} ${e.path || "a file"}`;
+}
+
+let evPop = null;
+function closeEvPop() {
+  if (!evPop) return;
+  evPop.btn.setAttribute("aria-expanded", "false");
+  evPop.node.remove();
+  evPop = null;
+}
+document.addEventListener("click", (ev) => { if (evPop && !evPop.node.contains(ev.target)) closeEvPop(); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && evPop) { const b = evPop.btn; closeEvPop(); b.focus(); } });
+
+function openEvPop(btn, e, i, n) {
+  const strip = $("#event-strip");
+  const cat = evCategory(e);
+  const lines = [
+    el("button", { type: "button", class: "ev-x", "aria-label": "Close", onclick: closeEvPop }, "×"),
+    el("div", { class: `ev-kind c-${cat}` }, EV_KIND[cat][0]),
+    el("div", {}, ["edited", "created", "deleted"].includes(cat) ? (e.path || "a file") : evText(e, cat)),
+    el("div", { class: "ev-meta" }, [`change ${i + 1} of ${n}`, fullTime(e.created_at),
+      e.branch && cat !== "branch" ? `branch ${e.branch}` : "", (e.commit_hash || "").slice(0, 7)].filter(Boolean).join(" · ")),
+  ];
+  if (cat === "saved" && e.online === true) lines.push(el("div", { class: "ev-gh yes" }, "✓ On GitHub: a push sent it there."));
+  if (cat === "saved" && e.online === false) lines.push(el("div", { class: "ev-gh no" }, "Not on GitHub yet: run git push to copy it there."));
+  if (cat === "saved" && e.online == null) lines.push(el("div", { class: "ev-gh" }, "This project is not linked to GitHub, so it stays on this computer."));
+  if (cat === "pushed") lines.push(el("div", { class: "ev-gh yes" }, "Your commits up to this point are now on GitHub."));
+  const node = el("div", { class: "ev-pop", role: "status" }, lines);
+  strip.append(node);
+  const sr = strip.getBoundingClientRect(), br = btn.getBoundingClientRect(), pw = node.offsetWidth;
+  const centre = br.left - sr.left + br.width / 2;
+  const left = Math.min(Math.max(centre, pw / 2), sr.width - pw / 2);
+  node.style.left = left + "px";
+  node.style.setProperty("--arrow", (centre - left + pw / 2) + "px");
+  btn.setAttribute("aria-expanded", "true");
+  evPop = { node, btn };
+}
+
+function renderEventStrip(events) {
+  closeEvPop();
+  const chron = [...events].reverse(); // oldest first
+  const seen = new Set(chron.map(evCategory));
+  $("#event-barcode").replaceChildren(...chron.map((e, i) => {
+    const cat = evCategory(e);
+    const btn = el("button", { type: "button", class: `b ev-${cat}`, style: `--i:${i}`, "aria-expanded": "false",
+      "aria-label": `Change ${i + 1} of ${chron.length}: ${EV_KIND[cat][0]}. ${evText(e, cat)}` });
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const same = evPop?.btn === btn;
+      closeEvPop();
+      if (!same) openEvPop(btn, e, i, chron.length);
+    });
+    return btn;
+  }));
+  $("#event-barcode").setAttribute("aria-label", `${plural(events.length, "recorded change")}, oldest first. Click a bar for details.`);
+  const always = ["saved", "pushed", "edited", "created"];
+  const keys = [...always, ...["deleted", "branch"].filter((k) => seen.has(k))];
+  $("#event-note").replaceChildren(...(events.length
+    ? [el("span", {}, `// last ${plural(events.length, "recorded change")} · click a bar`),
+       ...keys.map((k) => el("span", {}, el("span", { class: `sw ev-${k}` }), EV_KIND[k][1])),
+       el("span", {}, "oldest → newest")]
+    : [el("span", {}, "// no changes recorded yet: run memos watch")]));
+}
+
+// ---- overview: memory map ------------------------------------------------------------
+const MAP_ORDER = ["task", "decision", "requirement", "error", "state_note"];
+let mapRows = [];
+
+// What a kind of memory is, in one plain sentence (shown when a map dot is clicked)
+const MAP_MEANING = {
+  task: "Work that is not finished yet. The next AI should continue it.",
+  decision: "A choice that was made. The next AI should follow it.",
+  requirement: "Something the project must always (or never) do.",
+  error: "Something that was tried and did not work. The next AI should not try it again.",
+  state_note: "Where the work stands right now.",
+};
+
+// A long note split into short points, with code names (with _ ( / . inside) shown as grey chips
+function notePoints(text) {
+  const parts = String(text || "").split(/;\s+|(?<=\.)\s+(?=[A-Z])/)
+    .map((s) => s.replace(/[.;]\s*$/, "").trim()).filter(Boolean)
+    .map((s) => (/^[a-z]+[\s,]/.test(s) ? s[0].toUpperCase() + s.slice(1) : s)); // never capitalise a code name
+  const re = /([A-Za-z_][\w.\/]*(?:\([^)]*\))|[\w-]+(?:[\/_.][\w-]+)+(?:\(\))?)/g;
+  return parts.map((p) => {
+    const bits = [];
+    let last = 0, mt;
+    while ((mt = re.exec(p))) {
+      if (mt.index > last) bits.push(p.slice(last, mt.index));
+      bits.push(el("code", {}, mt[0]));
+      last = re.lastIndex;
+    }
+    bits.push(p.slice(last));
+    return el("li", {}, bits);
+  });
+}
+
+function showMapDetail(m) {
+  const t = TYPES[m.type] || { one: m.type };
+  const box = $("#map-detail");
+  for (const n of document.querySelectorAll(".node")) n.setAttribute("aria-pressed", String(n.dataset.id === String(m.id)));
+  box.style.setProperty("--c", `var(--${KIND_COLOR[m.type] || "muted"})`);
+  const byId = (id) => mapRows.find((o) => o.id === id);
+  const jump = (id) => byId(id) && el("button", { type: "button", class: "md-jump", onclick: () => showMapDetail(byId(id)) }, `See #${id}`, icon("arrow"));
+  const older = mapRows.filter((o) => o.superseded_by === m.id);
+  const used = {
+    active: [el("span", { class: "md-badge yes" }, "✓ Yes"), "The next AI reads this note.",
+      older.length ? el("span", { class: "muted small" }, ` It replaced an older note (${older.map((o) => "#" + o.id).join(", ")}).`) : ""],
+    superseded: [el("span", { class: "md-badge no" }, "✗ No, it's old"), `A newer note (#${m.superseded_by}) replaced it.`, jump(m.superseded_by)],
+    done: [el("span", { class: "md-badge done" }, "✓ Finished"), "This task is done, so the next AI skips it."],
+    rejected: [el("span", { class: "md-badge no" }, "✗ No, rejected"), "Someone checked it and said it was wrong."],
+  }[m.status] || [STATUS[m.status] || m.status];
+  const row = (q, ...a) => el("div", { class: "md-q" }, el("b", {}, q), el("div", {}, ...a));
+  box.replaceChildren(
+    el("div", { class: "md-top" }, el("span", { class: "md-pill" }, t.one), el("span", { class: "md-id" }, `note #${m.id}`)),
+    row("What is it?", MAP_MEANING[m.type] || t.help || ""),
+    row("Still used?", el("div", { class: "md-status" }, ...used)),
+    row("The note", el("ul", { class: "md-points" }, notePoints(m.content))),
+    row("Saved", el("span", { class: "muted small" },
+      `by ${who(m.source)} · ${ago(m.created_at)} · ${(CONFIDENCE[m.confidence] || { label: m.confidence }).label.toLowerCase()}`)),
+    el("button", { type: "button", class: "link", onclick: () => { memoryType = m.type; openTab("memories"); } },
+      `All ${(TYPES[m.type]?.label || "memories").toLowerCase()}`, icon("arrow")),
+  );
+}
+
+function focusMapNode(id) {
+  const node = document.querySelector(`.node[data-id="${id}"]`);
+  if (!node) return;
+  node.scrollIntoView({ block: "center", behavior: REDUCED.matches ? "auto" : "smooth" });
+  node.focus({ preventScroll: true });
+  node.click();
+}
+
+function renderMap(all) {
+  mapRows = all;
+  const box = $("#memory-map");
+  if (!all.length) {
+    box.replaceChildren(el("div", { class: "map-empty" }, el("p", {}, "The map is empty: no memories yet.",
+      el("br"), el("span", { class: "small" }, "Each memory an assistant saves becomes a node here."))));
+    return;
+  }
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const pos = {};
+  const hubs = [];
+  const kinds = MAP_ORDER.filter((k) => all.some((m) => m.type === k));
+  kinds.forEach((k, ki) => {
+    const a = -Math.PI / 2 + (ki / kinds.length) * Math.PI * 2;
+    const cx = 50 + Math.cos(a) * 30, cy = 50 + Math.sin(a) * 30;
+    hubs.push({ k, cx, cy });
+    const group = all.filter((m) => m.type === k).sort((x, y) => x.id - y.id);
+    group.forEach((m, i) => {
+      const r = group.length === 1 ? 0 : 7 + (i % 2) * 3;
+      const b = a + (i / group.length) * Math.PI * 2;
+      pos[m.id] = { x: cx + Math.cos(b) * r, y: cy + Math.sin(b) * r * 1.2 };
+    });
+  });
+  const line = (x1, y1, x2, y2, cls) => {
+    const l = document.createElementNS(NS, "line");
+    for (const [k, v] of Object.entries({ x1, y1, x2, y2, class: cls, "vector-effect": "non-scaling-stroke" })) l.setAttribute(k, v);
+    svg.append(l);
+  };
+  for (const h of hubs) line(50, 50, h.cx, h.cy, "spoke");
+  for (const m of all) if (m.superseded_by && pos[m.superseded_by]) line(pos[m.id].x, pos[m.id].y, pos[m.superseded_by].x, pos[m.superseded_by].y, "edge");
+  const nodes = all.map((m, i) => {
+    const p = pos[m.id];
+    const on = m.status === "active";
+    return el("button", { type: "button", class: `node ${on ? `k-${m.type}` : "old"}`, "data-id": m.id, "aria-pressed": "false",
+      style: `left:${p.x}%;top:${p.y}%;--i:${i};--d:${on ? 24 : 16}px`,
+      "aria-label": `Memory #${m.id}, ${kindLabel(m)}: ${m.content.slice(0, 80)}`,
+      onclick: () => showMapDetail(m) });
+  });
+  const labels = hubs.map((h) => el("span", { class: "hub", style: `left:${h.cx}%;top:${h.cy < 50 ? h.cy - 15 : h.cy + 15}%` }, TYPES[h.k].label));
+  box.replaceChildren(svg, el("span", { class: "hub", style: "left:50%;top:50%;color:var(--text)" }, "MEM-OS"), ...labels, ...nodes);
+}
+
+// ---- overview: handoff flow -----------------------------------------------------------
+const ASSISTANTS = [
+  { name: "Claude Code", how: "reads the brief by itself", setup: "memos init", free: false, logo: "claude-color" },
+  { name: "Cursor", how: "reads the brief by itself", setup: "memos init", free: false, logo: "cursor" },
+  { name: "Antigravity", how: "reads the brief by itself", setup: "memos antigravity", free: true, logo: "antigravity-color" },
+  { name: "GitHub Copilot", how: "VS Code agent mode, reads it by itself", setup: "memos init", free: true, logo: "githubcopilot" },
+  { name: "Kilo Code", how: "VS Code extension, reads it by itself", setup: "memos init", free: true, logo: "kilocode" },
+  { name: "OpenCode", how: "terminal or desktop app, reads it by itself (project must be a Git repo)", setup: "memos init", free: true, logo: "opencode" },
+  { name: "Claude app", how: "desktop chat, reads it by itself", setup: "memos claude-desktop", free: false, logo: "claude-color" },
+  { name: "ChatGPT / any chat", how: "paste the brief as your first message", setup: "memos handoff --for chatgpt", free: true, logo: "openai" },
+];
+
+function renderFlow(active, brief) {
+  const sources = [...new Set(active.map((m) => who(m.source)))];
+  const end = (tag, whoText, sub) => el("div", { class: "flow-end" }, el("span", { class: "tag" }, tag), el("span", { class: "who" }, whoText), sub);
+  const from = end("FROM · wrote the memories", sources.length ? sources.join(", ") : "No assistant yet",
+    el("span", { class: "sub" }, sources.length ? plural(active.length, "current memory") : "memories appear when an assistant works"));
+  const core = el("div", { class: "flow-core" },
+    el("span", { class: "packet", "aria-hidden": "true" }),
+    el("span", { class: "tag" }, "MEM-OS · on this computer"),
+    el("ul", {},
+      el("li", {}, "secrets removed before saving"),
+      el("li", {}, "replaced memories left out"),
+      brief ? el("li", {}, `${brief.included} of ${brief.candidates} memories packed`) : null,
+      brief ? el("li", {}, `${brief.est_tokens} of ${brief.max_tokens} tokens used`) : null));
+  const to = end("TO · the next assistant", `Any of ${ASSISTANTS.length}`,
+    el("div", { class: "chips-line" }, ...ASSISTANTS.map((a) => el("span", { class: "mini" }, a.name))));
+  $("#flow").replaceChildren(from, core, to);
 }
 
 // ---- overview --------------------------------------------------------------
 async function loadHome() {
-  const stats = $("#stats");
   const feed = $("#home-activity");
+  drawAscii(project.length);
   if (!connected || !project) {
     renderSetup({ running: connected, hasProject: false, notes: 0, events: 0 });
-    renderStory([]);
-    stats.replaceChildren();
+    renderNext([], [], null);
+    renderMatrix([], []);
+    renderMap([]);
+    renderFlow([], null);
+    renderHero({ name: project || "your-project", active: [], events: [] });
     feed.replaceChildren(empty("Nothing to show yet.", connected ? "Add a project first (step 2 above)." : "Start MEM-OS first (step 1 above)."));
     return;
   }
   try {
-    const [mems, review, events] = await Promise.all([
-      api("/api/memories?status=active"), api("/api/review"), api("/api/events?limit=6"),
+    const [all, events, brief] = await Promise.all([
+      api("/api/memories?status=all"), api("/api/events?limit=60"), api("/api/handoff").catch(() => null),
     ]);
-    renderSetup({ running: true, hasProject: true, notes: mems.length, events: events.length });
-    renderStory(mems);
-    const count = (t) => mems.filter((m) => m.type === t).length;
-    const card = (name, n, label, note, go, warn) => el("button", {
-      type: "button", class: "stat" + (warn && n ? " warn" : ""), onclick: go,
-    }, el("span", { class: "stat-icon" }, icon(name)), el("span", { class: "stat-n" }, String(n)),
-       el("span", { class: "stat-label" }, label), el("span", { class: "stat-note" }, note));
-    const showType = (t) => () => { memoryType = t; openTab("memories"); };
-    stats.replaceChildren(
-      card("task", count("task"), count("task") === 1 ? "open task" : "open tasks", "work still to do", showType("task")),
-      card("lightbulb", count("decision"), count("decision") === 1 ? "decision" : "decisions", "choices to follow", showType("decision")),
-      card("alert", count("error"), count("error") === 1 ? "failed attempt" : "failed attempts", "don't try these again", showType("error")),
-      card("shield", count("requirement"), count("requirement") === 1 ? "rule" : "rules", "must always hold", showType("requirement")),
-      card("review", review.length, review.length === 1 ? "note to check" : "notes to check",
-           review.length ? "an assistant was unsure" : "nothing waiting", () => openTab("review"), true),
-    );
-    feed.replaceChildren(...(events.length ? events.map((e) => eventRow(e, true))
+    const active = all.filter((m) => m.status === "active");
+    renderSetup({ running: true, hasProject: true, notes: active.length, events: events.length });
+    renderHero({ name: project, active, events });
+    renderNext(all, active, brief);
+    renderMatrix(active, events);
+    renderMap(all);
+    renderFlow(active, brief);
+    const recent = events.slice(0, 6);
+    feed.replaceChildren(...(recent.length ? recent.map((e) => eventRow(e, true))
       : [empty("No changes recorded yet.", "Step 4 above starts recording file changes and commits.")]));
-    if (events.length) feed.append(el("button", { type: "button", class: "link", onclick: () => openTab("timeline") }, "See everything that changed", icon("arrow")));
+    if (recent.length) feed.append(el("button", { type: "button", class: "link", onclick: () => openTab("timeline") }, "See everything that changed", icon("arrow")));
   } catch (e) {
-    stats.replaceChildren();
+    heroRun++; // stop any typing still running
+    $("#hero-lead").replaceChildren("Your memory is saved on this computer, but the dashboard couldn't load it just now.");
+    $("#hero-out").replaceChildren(el("div", { class: "hcard empty-card" }, el("p", {}, "Couldn't load this project's memory."),
+      el("p", { class: "small muted" }, "Make sure the terminal running memos api is still open, then reload this page.")));
     feed.replaceChildren(empty("Nothing to show while MEM-OS is not connected."));
     showMessage(e.message, "error");
+  }
+  observeReveal();
+}
+
+// ---- scroll reveal -------------------------------------------------------------------
+const revealer = "IntersectionObserver" in window && !REDUCED.matches
+  ? new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); revealer.unobserve(en.target); } }), { rootMargin: "0px 0px -8% 0px" })
+  : null;
+function observeReveal() {
+  for (const n of document.querySelectorAll(".reveal:not(.in)")) {
+    if (revealer) revealer.observe(n); else n.classList.add("in");
   }
 }
 
@@ -436,6 +856,9 @@ function normalisePath(p) {
 
 let allEvents = [];
 
+// how a file changed: "added", "deleted", or "modified" (anything else counts as an edit, like in describeEvent)
+const fileChange = (e) => (e.detail === "added" || e.detail === "deleted" ? e.detail : "modified");
+
 function renderTimeline() {
   const form = new FormData($("#timeline-filters"));
   const path = normalisePath(form.get("path"));
@@ -444,7 +867,7 @@ function renderTimeline() {
   const rows = allEvents
     .filter((e) => !path || e.path === path || (e.path || "").startsWith(path + "/"))
     .filter((e) => !branch || e.branch === branch)
-    .filter((e) => !kind || e.kind === kind);
+    .filter((e) => !kind || (kind.startsWith("file:") ? e.kind === "file_change" && fileChange(e) === kind.slice(5) : e.kind === kind));
   const list = $("#timeline-list");
   if (!rows.length) {
     if (allEvents.length) return list.replaceChildren(empty("Nothing matches these filters."));
@@ -570,9 +993,11 @@ async function loadHandoff() {
   try {
     const r = await api(`/api/handoff${task ? `?task=${encodeURIComponent(task)}` : ""}`);
     briefText = r.markdown;
-    $("#handoff-stats").textContent = `About ${r.est_tokens} tokens long (limit ${r.max_tokens}; a token is about ¾ of a word). `
+    $("#handoff-stats").textContent = `About ${r.est_tokens} tokens long (a token is about ¾ of a word). `
+      + (r.auto ? `Size limit ${r.max_tokens}: it starts at 1500 and grows by 1500 when more notes need room, up to ${r.ceiling}. `
+                : `Size limit ${r.max_tokens}. `)
       + `It uses ${r.included} of the ${r.candidates} current notes`
-      + (r.included < r.candidates ? ", the most relevant ones first." : ".");
+      + (r.included < r.candidates ? ", the most important ones first." : ".");
     box.replaceChildren(...renderMarkdown(r.markdown));
   } catch (e) {
     briefText = "";
@@ -593,27 +1018,113 @@ async function copyBrief() {
 }
 
 // ---- help ---------------------------------------------------------------------
+// Each assistant's logo (files in logos/, see logos/README.md). If a file is missing, the first letter is shown instead.
+function assistantLogo(a) {
+  const box = el("span", { class: "logo" });
+  const letter = () => { box.className = "logo letter"; box.textContent = a.name[0]; };
+  if (!a.logo) { letter(); return box; }
+  const img = el("img", { src: `logos/${a.logo}.svg`, alt: "", width: 26, height: 26, loading: "lazy" });
+  img.addEventListener("error", letter);
+  box.append(img);
+  return box;
+}
+
 function loadHelp() {
   const box = $("#glossary");
   if (box.childElementCount) return;
+  $("#assistants").replaceChildren(...ASSISTANTS.map((a) => el("div", { class: "assistant" },
+    el("div", { class: "a-head" }, assistantLogo(a), el("b", {}, a.name)), el("span", {}, a.how),
+    el("span", { class: "mono" }, "set up with: ", el("code", {}, a.setup)),
+    a.free ? el("span", { class: "mono free" }, "free option") : null)));
   box.replaceChildren(...GLOSSARY.map(([name, term, text]) => el("div", { class: "term card" },
     el("dt", {}, icon(name), term), el("dd", {}, text))));
 }
 
 // ---- projects ---------------------------------------------------------------
+// A project card: click it (or "Show this project") to open it; "Remove" asks first, inside the card.
 function projectCard(p) {
   const on = p.id === project;
+  const show = () => { selectProject(p.id).then(() => openTab("home")); };
   const facts = p.exists
     ? [plural(p.open_tasks, "open task"), plural(p.memories, "current note"),
        p.to_check ? `${p.to_check} to check` : "", p.last_activity ? `active ${ago(p.last_activity)}` : "no activity yet"]
-    : ["The folder no longer exists. Remove it with: memos projects remove " + p.id];
-  return el("button", { type: "button", class: "project-card" + (on ? " on" : "") + (p.exists ? "" : " missing"),
-                        disabled: p.exists ? undefined : "", "aria-pressed": String(on),
-                        onclick: () => { selectProject(p.id).then(() => openTab("home")); } },
-    el("span", { class: "project-title" }, icon("folder"), p.name, on ? el("span", { class: "badge conf-confirmed" }, "showing") : null),
-    el("span", { class: "muted small mono" }, p.path),
-    el("span", { class: "project-facts" }, facts.filter(Boolean).join(" · ")),
-    p.to_check ? el("span", { class: "badge conf-needs_review" }, "needs your check") : null);
+    : ["The folder no longer exists, so there is nothing to show. You can remove it from the list."];
+  const card = el("div", { class: "project-card" + (on ? " on" : "") + (p.exists ? "" : " missing"), "data-id": p.id },
+    el("button", { type: "button", class: "open-area", disabled: p.exists ? undefined : "", "aria-pressed": String(on),
+                   "aria-label": `Show ${p.name}`, onclick: show },
+      el("span", { class: "project-title" }, icon("folder"), p.name, on ? el("span", { class: "badge conf-confirmed" }, "showing") : null),
+      el("span", { class: "muted small mono" }, p.path),
+      el("span", { class: "project-facts" }, facts.filter(Boolean).join(" · ")),
+      p.to_check ? el("span", { class: "badge conf-needs_review" }, "needs your check") : null),
+    el("div", { class: "card-actions" },
+      el("button", { type: "button", class: "primary", disabled: on || !p.exists ? "" : undefined, onclick: show },
+        on ? "Showing now" : "Show this project"),
+      el("button", { type: "button", class: "danger", "aria-label": `Remove ${p.name} from MEM-OS`,
+                     onclick: () => swapCard(card, confirmCard(p), ".cancel") }, "Remove")));
+  return card;
+}
+
+// The same card, now asking "are you sure?" in plain words.
+function confirmCard(p) {
+  const others = projects.some((x) => x.exists && x.id !== p.id);
+  const card = el("div", { class: "project-card asking" + (p.id === project ? " on" : ""), "data-id": p.id, role: "group",
+                           "aria-label": `Remove ${p.name}?` },
+    el("div", { class: "confirm-text" },
+      el("span", { class: "muted small mono" }, p.path),
+      el("h3", {}, `Remove ${p.name} from MEM-OS?`),
+      el("ul", {},
+        el("li", { class: "no" }, el("i", { "aria-hidden": "true" }, "✗"), el("span", {}, "It leaves this dashboard's project list.")),
+        el("li", { class: "yes" }, el("i", { "aria-hidden": "true" }, "✓"),
+          el("span", {}, "Its memories are ", el("b", {}, "not deleted"), ". They stay in its ", el("code", {}, ".memos"), " folder.")),
+        el("li", { class: "yes" }, el("i", { "aria-hidden": "true" }, "✓"),
+          el("span", {}, "To bring it back, run ", el("code", {}, "memos init"), " in that folder.")),
+        p.default ? el("li", {}, el("i", { "aria-hidden": "true" }, "!"),
+          el("span", {}, "MEM-OS was started from this folder, so it comes back the next time MEM-OS starts there.")) : null,
+        p.id === project ? el("li", {}, el("i", { "aria-hidden": "true" }, "→"),
+          el("span", {}, others ? "The dashboard will switch to your other project." : "This is your last project, so the dashboard will be empty.")) : null)),
+    el("div", { class: "card-actions" },
+      el("button", { type: "button", class: "danger", onclick: (e) => removeProject(p, card, e.currentTarget) }, "Yes, remove"),
+      el("button", { type: "button", class: "primary cancel", onclick: () => swapCard(card, projectCard(p), ".danger") }, "Cancel")));
+  return card;
+}
+
+function swapCard(oldCard, newCard, focus) {
+  oldCard.replaceWith(newCard);
+  newCard.querySelector(focus)?.focus();
+}
+
+async function removeProject(p, card, button) {
+  button.disabled = true;
+  try {
+    await api(`/api/projects/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+  } catch (e) {
+    button.disabled = false;
+    return showMessage(e.message, "error");
+  }
+  const wasShowing = p.id === project;
+  card.classList.add("leaving");
+  await new Promise((r) => setTimeout(r, REDUCED.matches ? 0 : 300));
+  if (wasShowing) {
+    const next = projects.find((x) => x.exists && x.id !== p.id);
+    if (next) await selectProject(next.id);
+    else { project = ""; try { localStorage.removeItem("memos-project"); } catch {} await checkHealth(); }
+  } else {
+    await checkHealth();
+  }
+  await loadProjects();
+  showMessage(`${p.name} was removed from the list. Its memories are safe in its .memos folder.`, "ok",
+    { label: "Undo", run: () => restoreProject(p, wasShowing) });
+}
+
+async function restoreProject(p, show) {
+  try {
+    const { restored } = await api(`/api/projects/${encodeURIComponent(p.id)}/restore`, { method: "POST" });
+    if (show) await selectProject(restored.id); else await checkHealth();
+    await loadProjects();
+    showMessage(`${restored.name} is back in the list.`, "ok");
+  } catch (e) {
+    showMessage(e.message, "error");
+  }
 }
 
 async function loadProjects() {
@@ -621,6 +1132,7 @@ async function loadProjects() {
   try {
     projects = await api("/api/projects");
     renderProjectPicker();
+    animateCount($("#project-count"), projects.length);
     list.replaceChildren(...(projects.length ? projects.map(projectCard)
       : [el("div", { class: "empty" }, el("p", {}, "No projects yet."),
           el("p", { class: "small" }, "Open a terminal inside your project folder and run:"), command("memos init"))]));
@@ -716,8 +1228,30 @@ $("#timeline-filters").addEventListener("submit", (e) => e.preventDefault());
 $("#timeline-filters").addEventListener("input", renderTimeline);
 $("#handoff-form").addEventListener("submit", (e) => { e.preventDefault(); loadHandoff(); });
 $("#copy-brief").addEventListener("click", copyBrief);
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+  openTab(b.dataset.go);
+  window.scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
+}));
+
+// ---- light / dark theme ------------------------------------------------------------
+function applyTheme(theme) {
+  const dark = theme === "dark";
+  if (dark) document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+  const btn = $("#theme-toggle");
+  btn.setAttribute("aria-pressed", String(dark));
+  btn.setAttribute("aria-label", dark ? "Dark mode is on. Switch to light mode" : "Light mode is on. Switch to dark mode");
+  btn.replaceChildren(icon(dark ? "sun" : "moon"), el("span", { class: "tt-text" }, dark ? "Light mode" : "Dark mode"));
+}
+applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+$("#theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem("memos-theme", next); } catch {}
+});
 
 let startTab = "home";
 try { startTab = localStorage.getItem("memos-tab") || startTab; } catch {}
+startTab = new URLSearchParams(location.search).get("tab") || startTab; // deep link, e.g. ?tab=review
 // Beginners land on Overview: its checklist says what is missing, even when MEM-OS is not running.
 checkHealth().then((ok) => openTab(ok && loaders[startTab] ? startTab : "home"));

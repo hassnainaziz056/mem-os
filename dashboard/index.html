@@ -3,225 +3,322 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MEM-OS Dashboard</title>
+  <title>MEM-OS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Fira+Sans:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter+Tight:wght@200;300;400;500;600&display=swap">
+  <script>
+    // Apply the saved theme before the first paint (light is the default).
+    try { if (localStorage.getItem("memos-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
-  <header class="top">
-    <div>
-      <h1>MEM-OS</h1>
-      <p class="subtitle">Your AI coding assistant forgets everything when the chat ends. MEM-OS remembers it for the next one.</p>
-    </div>
-    <div class="top-right">
-      <label class="project-pick" hidden>Project
-        <select id="project-select" aria-label="Project shown on this dashboard"></select>
-      </label>
-      <div id="api-status" class="status" role="status">
-        <span class="dot"></span><span id="status-text">Connecting…</span>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <header class="top">
+      <a class="wordmark" href="?tab=home" aria-label="MEM-OS, go to Overview">MEM<span>-</span>OS</a>
+      <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+        <button role="tab" data-tab="home" aria-selected="true">Overview</button>
+        <button role="tab" data-tab="memories" aria-selected="false">Memory</button>
+        <button role="tab" data-tab="timeline" aria-selected="false">Timeline</button>
+        <button role="tab" data-tab="review" aria-selected="false">Check <span id="review-count" class="count"></span></button>
+        <button role="tab" data-tab="handoff" aria-selected="false">Handoff</button>
+        <button role="tab" data-tab="projects" aria-selected="false">Projects</button>
+        <button role="tab" data-tab="help" aria-selected="false">Help</button>
+      </nav>
+      <div class="top-right">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">Dark mode</button>
+        <label class="project-pick" hidden><span class="sr-only">Project</span>
+          <select id="project-select" aria-label="Project shown on this dashboard"></select>
+        </label>
+        <div id="api-status" class="status" role="status">
+          <span class="dot" aria-hidden="true"></span><span id="status-text">Connecting…</span>
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <nav class="tabs" role="tablist" aria-label="Dashboard sections">
-    <button role="tab" data-tab="projects" data-icon="folder" aria-selected="false">All projects</button>
-    <button role="tab" data-tab="home" data-icon="home" aria-selected="true">Overview</button>
-    <button role="tab" data-tab="memories" data-icon="book" aria-selected="false">What it remembers</button>
-    <button role="tab" data-tab="timeline" data-icon="clock" aria-selected="false">What changed</button>
-    <button role="tab" data-tab="review" data-icon="review" aria-selected="false">Needs your check <span id="review-count" class="count"></span></button>
-    <button role="tab" data-tab="handoff" data-icon="send" aria-selected="false">Handoff brief</button>
-    <button role="tab" data-tab="help" data-icon="help" aria-selected="false">Help</button>
-  </nav>
+    <p id="message" class="message" role="status" hidden></p>
 
-  <p id="message" class="message" role="status" hidden></p>
+    <main id="main">
+      <!-- ================= Overview ================= -->
+      <section id="tab-home" role="tabpanel">
+        <div class="hero-grid">
+          <div class="panel hero reveal">
+            <pre class="ascii" aria-hidden="true" id="ascii"></pre>
+            <p class="term-line mono" id="hero-cmd" aria-label="memos connect">&nbsp;</p>
+            <div class="hero-intro">
+              <h1 class="display" id="hero-title">Welcome back.</h1>
+              <p class="hero-lead" id="hero-lead"></p>
+            </div>
+            <div class="hero-cards" id="hero-out" aria-live="polite"></div>
+            <p class="hero-path mono small" id="project-path"></p>
+            <span class="sr-only">Project: <span id="project-name">…</span></span>
+          </div>
 
-  <main>
-    <!-- ================= Projects ================= -->
-    <section id="tab-projects" role="tabpanel" hidden>
-      <p class="lead">Every project keeps its <b>own, separate memory</b>. Pick one to see only its notes,
-        changes and brief. Your AI assistants work the same way: opened in a project, they only read and
-        save that project's memory.</p>
-      <div id="project-list" class="projects"></div>
-      <div class="tip">
-        <b>Add a project:</b> open a terminal inside the project folder and run
-        <span class="cmd"><code>memos init</code></span>, then press
-        <button type="button" class="link" id="projects-refresh">Refresh</button>.
-      </div>
-    </section>
+          <div class="panel next reveal">
+            <p class="label">◎ What the next assistant will read</p>
+            <div class="bigstat">
+              <span class="huge" id="count-active" data-count="0">0</span>
+              <span class="bigstat-note" id="count-active-note">current memories</span>
+            </div>
+            <div class="barcode" id="memory-barcode" role="img" aria-label="Memories by kind"></div>
+            <p class="code-note mono" id="barcode-note"></p>
+            <div class="meter-wrap">
+              <div class="meter-head mono"><span>handoff brief</span><span id="token-text">…</span></div>
+              <div class="meter" role="progressbar" aria-label="Handoff brief size" aria-valuemin="0" id="token-meter"><span></span></div>
+              <p class="code-note mono" id="token-note"></p>
+              <button type="button" class="pill light" data-go="handoff">Open the brief <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </div>
 
-    <!-- ================= Overview ================= -->
-    <section id="tab-home" role="tabpanel">
-      <div class="intro card">
-        <h2>Project: <span id="project-name">…</span></h2>
-        <p id="project-path" class="muted small mono"></p>
-        <p>When you switch from one AI assistant to another (say, Claude Code to Cursor), the new one can
-          read your code, but it does not know <b>why</b> things were done, <b>what already failed</b>, or
-          <b>what is still left</b>. MEM-OS keeps those notes here and hands them to the next assistant.</p>
-      </div>
+        <div id="setup" class="panel setup reveal"></div>
 
-      <div id="setup" class="card setup"></div>
+        <section class="panel matrix reveal" aria-labelledby="matrix-title">
+          <div class="panel-head">
+            <h2 class="label" id="matrix-title">▥ Memory matrix</h2>
+            <p class="code-note mono">// click a kind to open those memories</p>
+          </div>
+          <div class="matrix-grid">
+            <div>
+              <p class="col-head mono">Kind</p>
+              <div id="kind-matrix" class="kind-matrix"></div>
+            </div>
+            <div>
+              <p class="col-head mono">Written by</p>
+              <div id="source-matrix" class="source-matrix"></div>
+            </div>
+          </div>
+          <div class="events-strip" id="event-strip">
+            <div class="barcode thin" id="event-barcode" role="group" aria-label="Recorded changes"></div>
+            <p class="code-note mono right ev-legend" id="event-note"></p>
+          </div>
+        </section>
 
-      <h3 class="section-title">The story so far</h3>
-      <p class="help">Everything below was written by your AI assistants while they worked. Read it like a
-        handover note from a teammate.</p>
-      <div id="story" class="story"></div>
+        <section class="panel map-panel reveal" aria-labelledby="map-title">
+          <div class="panel-head">
+            <h2 class="label" id="map-title">✶ Memory map</h2>
+            <p class="code-note mono">// every memory is a node · lines join a replaced memory to its replacement</p>
+          </div>
+          <div class="map-layout">
+            <div class="map" id="memory-map"></div>
+            <aside class="map-detail" id="map-detail" aria-live="polite">
+              <p class="muted">Select a node to read the memory. Keyboard: Tab to a node, Enter to open it.</p>
+            </aside>
+          </div>
+        </section>
 
-      <h3 class="section-title">Right now</h3>
-      <div id="stats" class="stats"></div>
+        <section class="panel flow light-panel reveal" aria-labelledby="flow-title">
+          <h2 class="label dark" id="flow-title">⇄ Context handoff</h2>
+          <div class="flow-grid" id="flow"></div>
+          <div class="flow-actions">
+            <button type="button" class="pill dark" data-go="handoff">Build a brief for a task</button>
+            <button type="button" class="pill outline" data-go="help">Which assistants work?</button>
+          </div>
+        </section>
 
-      <h3 class="section-title">How it works</h3>
-      <ol class="steps">
-        <li><span class="step-num">1</span><b>You and your assistant work</b><span>You ask the AI to build things. It edits files and saves versions (commits).</span></li>
-        <li><span class="step-num">2</span><b>MEM-OS watches the project</b><span>It writes down which files changed, plus every saved version and branch switch.</span></li>
-        <li><span class="step-num">3</span><b>The assistant leaves notes</b><span>What it decided, what failed, what is left. Passwords and keys are removed first.</span></li>
-        <li><span class="step-num">4</span><b>The next assistant reads them</b><span>It gets a short brief, so it continues where the last one stopped instead of starting over.</span></li>
-      </ol>
+        <div class="two-col">
+          <section class="panel reveal" aria-labelledby="latest-title">
+            <h2 class="label" id="latest-title">◷ Latest changes</h2>
+            <div id="home-activity" class="feed"></div>
+          </section>
+          <section class="panel reveal" aria-labelledby="how-title">
+            <h2 class="label" id="how-title">How it works</h2>
+            <ol class="steps">
+              <li><span class="step-num mono">01</span><b>You and your assistant work</b><span>You ask the AI to build things. It edits files and saves versions (commits).</span></li>
+              <li><span class="step-num mono">02</span><b>MEM-OS watches the project</b><span>It writes down which files changed, plus every saved version and branch switch.</span></li>
+              <li><span class="step-num mono">03</span><b>The assistant leaves notes</b><span>What it decided, what failed, what is left. Passwords and keys are removed first.</span></li>
+              <li><span class="step-num mono">04</span><b>The next assistant reads them</b><span>It gets a short brief, so it continues where the last one stopped.</span></li>
+            </ol>
+          </section>
+        </div>
+        <div id="stats" class="stats" hidden></div>
+      </section>
 
-      <h3 class="section-title">Latest changes</h3>
-      <div id="home-activity" class="feed"></div>
-    </section>
+      <!-- ================= Memories ================= -->
+      <section id="tab-memories" role="tabpanel" hidden>
+        <div class="page-head">
+          <p class="term-line mono">memos.memories(project)</p>
+          <h1 class="display sm">What it remembers</h1>
+          <p class="lead">Every memory your AI assistants saved about this project. Pick a kind to see only those.</p>
+        </div>
+        <div id="type-chips" class="chips" role="group" aria-label="Kind of memory"></div>
+        <p id="type-help" class="help"></p>
+        <form class="filters panel" id="memory-filters">
+          <label>Show
+            <select name="status">
+              <option value="active">Only current memories</option>
+              <option value="superseded">Old memories that were replaced</option>
+              <option value="done">Finished tasks</option>
+              <option value="rejected">Memories you discarded</option>
+              <option value="all">Everything, including old ones</option>
+            </select>
+          </label>
+          <label>How sure
+            <select name="confidence">
+              <option value="">Any</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="likely">Probably right</option>
+              <option value="needs_review">Not sure yet</option>
+            </select>
+          </label>
+          <label class="grow">Search in these memories
+            <input name="q" type="search" placeholder="e.g. login, database, owner" autocomplete="off">
+          </label>
+        </form>
+        <div id="memory-list" class="list"></div>
+      </section>
 
-    <!-- ================= Memories ================= -->
-    <section id="tab-memories" role="tabpanel" hidden>
-      <p class="lead">Every note your AI assistants wrote about this project. Click a kind of note to see
-        only those.</p>
-      <div id="type-chips" class="chips" role="group" aria-label="Kind of note"></div>
-      <p id="type-help" class="help"></p>
-      <form class="filters" id="memory-filters">
-        <label>Show
-          <select name="status">
-            <option value="active">Only current notes</option>
-            <option value="superseded">Old notes that were replaced</option>
-            <option value="done">Finished tasks</option>
-            <option value="rejected">Notes you discarded</option>
-            <option value="all">Everything, including old notes</option>
-          </select>
-        </label>
-        <label>How sure
-          <select name="confidence">
-            <option value="">Any</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="likely">Probably right</option>
-            <option value="needs_review">Not sure yet</option>
-          </select>
-        </label>
-        <label class="grow">Search in these notes
-          <input name="q" type="search" placeholder="e.g. login, database, owner" autocomplete="off">
-        </label>
-      </form>
-      <div id="memory-list" class="list"></div>
-    </section>
+      <!-- ================= Timeline ================= -->
+      <section id="tab-timeline" role="tabpanel" hidden>
+        <div class="page-head">
+          <p class="term-line mono">memos watch --since ever</p>
+          <h1 class="display sm">What changed</h1>
+          <p class="lead">A diary MEM-OS keeps by itself: every file created, edited or deleted, every saved version
+            (commit), every push to GitHub and every branch switch. Newest first.</p>
+        </div>
+        <div class="tip">
+          <b>New to Git?</b> A <b>commit</b> is a saved version of your code, like a save point in a game, kept on this computer.
+          A <b>push</b> copies your commits to GitHub.
+          A <b>branch</b> is a separate copy of the work where you can try things without breaking the main version.
+        </div>
+        <form class="filters panel" id="timeline-filters">
+          <label class="grow">Only this file or folder
+            <input name="path" placeholder="e.g. app/routes.py or tests" autocomplete="off">
+          </label>
+          <label>Branch
+            <select name="branch"><option value="">All branches</option></select>
+          </label>
+          <label>What
+            <select name="kind">
+              <option value="">Everything</option>
+              <option value="file:added">Files created</option>
+              <option value="file:modified">Files edited</option>
+              <option value="file:deleted">Files deleted</option>
+              <option value="commit">Saved versions (commits)</option>
+              <option value="push">Pushed to GitHub</option>
+              <option value="branch_switch">Branch switches</option>
+            </select>
+          </label>
+        </form>
+        <div id="timeline-list" class="feed timeline"></div>
+      </section>
 
-    <!-- ================= Timeline ================= -->
-    <section id="tab-timeline" role="tabpanel" hidden>
-      <p class="lead">A diary of your project that MEM-OS keeps by itself: every file that was created,
-        edited or deleted, every saved version, and every branch switch. Newest first.</p>
-      <div class="tip">
-        <b>New to Git?</b> A <b>commit</b> is a saved version of your code, like a save point in a game.
-        A <b>branch</b> is a separate copy of the work where you can try things without breaking the main
-        version.
-      </div>
-      <form class="filters" id="timeline-filters">
-        <label class="grow">Only this file or folder
-          <input name="path" placeholder="e.g. app/routes.py or tests" autocomplete="off">
-        </label>
-        <label>Branch
-          <select name="branch"><option value="">All branches</option></select>
-        </label>
-        <label>What
-          <select name="kind">
-            <option value="">Everything</option>
-            <option value="file_change">File changes</option>
-            <option value="commit">Saved versions (commits)</option>
-            <option value="branch_switch">Branch switches</option>
-          </select>
-        </label>
-      </form>
-      <div id="timeline-list" class="feed"></div>
-    </section>
+      <!-- ================= Review ================= -->
+      <section id="tab-review" role="tabpanel" hidden>
+        <div class="page-head">
+          <p class="term-line mono">memos.review()</p>
+          <h1 class="display sm">Needs your check</h1>
+          <p class="lead">Sometimes an assistant saves a memory it is <b>not sure about</b>. Before the next assistant
+            trusts it, you decide:</p>
+        </div>
+        <ul class="help-list">
+          <li><b>Yes, this is right</b>: it becomes <i>Confirmed</i> and the next assistant will follow it. You can fix the wording first.</li>
+          <li><b>No, discard it</b>: the next assistant never sees it (it stays only as history).</li>
+        </ul>
+        <div id="review-list" class="list"></div>
+      </section>
 
-    <!-- ================= Review ================= -->
-    <section id="tab-review" role="tabpanel" hidden>
-      <p class="lead">Sometimes an AI assistant writes a note it is <b>not sure about</b>. Before the next
-        assistant trusts it, you decide:</p>
-      <ul class="help-list">
-        <li><b>Yes, this is right</b>: the note becomes <i>Confirmed</i> and the next assistant will follow it.
-          You can fix the wording first.</li>
-        <li><b>No, discard it</b>: the next assistant never sees it (it stays only as history).</li>
-      </ul>
-      <div id="review-list" class="list"></div>
-    </section>
+      <!-- ================= Handoff ================= -->
+      <section id="tab-handoff" role="tabpanel" hidden>
+        <div class="page-head">
+          <p class="term-line mono">memos.handoff(task)</p>
+          <h1 class="display sm">Handoff brief</h1>
+          <p class="lead">Exactly what the <b>next AI assistant</b> reads when it takes over. Claude Code, Cursor,
+            Antigravity, Copilot, Kilo Code and OpenCode fetch it by themselves. For ChatGPT or any other chat, press
+            <b>Copy text</b> and paste it at the start of the chat.</p>
+        </div>
+        <form class="filters panel" id="handoff-form">
+          <label class="grow">What do you want to work on next? (optional)
+            <input name="task" placeholder="e.g. Add a login page" autocomplete="off">
+          </label>
+          <button type="submit" class="pill light">Build the brief</button>
+          <button type="button" class="pill outline-light" id="copy-brief">Copy text</button>
+        </form>
+        <p id="handoff-stats" class="help mono"></p>
+        <article id="handoff-brief" class="panel brief"></article>
+      </section>
 
-    <!-- ================= Handoff ================= -->
-    <section id="tab-handoff" role="tabpanel" hidden>
-      <p class="lead">This is exactly what the <b>next AI assistant</b> reads when it takes over. Claude Code, Cursor, Antigravity,
-        Copilot and Kilo Code fetch it by themselves. For ChatGPT or any other chat, press <b>Copy text</b>
-        and paste it at the start of the chat.</p>
-      <form class="filters" id="handoff-form">
-        <label class="grow">What do you want to work on next? (optional)
-          <input name="task" placeholder="e.g. Add a login page" autocomplete="off">
-        </label>
-        <button type="submit" class="primary">Build the brief</button>
-        <button type="button" id="copy-brief">Copy text</button>
-      </form>
-      <p id="handoff-stats" class="help"></p>
-      <article id="handoff-brief" class="card brief"></article>
-    </section>
+      <!-- ================= Projects ================= -->
+      <section id="tab-projects" role="tabpanel" hidden>
+        <div class="projects-hero">
+          <div class="panel count-panel"><span class="huge" id="project-count" data-count="0">0</span><span class="bigstat-note">Projects remembered</span></div>
+          <p class="lead">Every project keeps its <b>own, separate memory</b>. Pick one to see only its memories,
+            changes and brief. Your assistants work the same way: opened in a project, they read and save only that
+            project's memory.</p>
+        </div>
+        <div id="project-list" class="projects"></div>
+        <div class="tip">
+          <b>Add a project:</b> open a terminal inside the project folder and run
+          <span class="cmd"><code>memos init</code></span>, then press
+          <button type="button" class="link" id="projects-refresh">Refresh</button>.
+          <b>Remove one:</b> press <i>Remove</i> on its card. Its memories are never deleted.
+        </div>
+      </section>
 
-    <!-- ================= Help ================= -->
-    <section id="tab-help" role="tabpanel" hidden>
-      <p class="lead">New to this? Here is every word the dashboard uses, in plain English.</p>
-      <div class="glossary" id="glossary"></div>
+      <!-- ================= Help ================= -->
+      <section id="tab-help" role="tabpanel" hidden>
+        <div class="page-head">
+          <p class="term-line mono">memos --help</p>
+          <h1 class="display sm">Every word, in plain English</h1>
+        </div>
+        <h2 class="label">Assistants that share this memory</h2>
+        <div class="assistants" id="assistants"></div>
+        <h2 class="label">Glossary</h2>
+        <div class="glossary" id="glossary"></div>
 
-      <h3 class="section-title">Common questions</h3>
-      <div class="faq">
-        <details>
-          <summary>Why is everything empty?</summary>
-          <p>Notes appear when an AI assistant works on the project. Run <code>memos init</code> once in the
-            project folder, then open the project in Claude Code, Cursor or Antigravity and ask it to do some
-            work. Changes appear while <code>memos watch</code> is running in a terminal.</p>
-        </details>
-        <details>
-          <summary>Do I have to write the notes myself?</summary>
-          <p>No. The assistant writes them while it works. You only answer the questions on the
-            "Needs your check" tab when it was unsure about something.</p>
-        </details>
-        <details>
-          <summary>I switched to another AI. How does it get the notes?</summary>
-          <p>Claude Code, Cursor, Antigravity, Copilot and Kilo Code read the notes by themselves when they start. For ChatGPT,
-            open "Handoff brief", press "Copy text" and paste it as your first message.</p>
-        </details>
-        <details>
-          <summary>I can't pay for Claude Code or Cursor. What can I use?</summary>
-          <p>Three free assistants work with MEM-OS and share the same memory: <b>Antigravity</b> (free tier),
-            <b>VS Code with GitHub Copilot Free</b>, and <b>VS Code with the Kilo Code extension</b> (free models).
-            <code>memos init</code> sets up all of them. When one runs out of free use, open the project in the next
-            one: it reads the same notes and continues.</p>
-        </details>
-        <details>
-          <summary>Are my passwords or API keys saved?</summary>
-          <p>No. Before anything is saved, MEM-OS removes things that look like keys, passwords and tokens
-            and stores <code>[REDACTED]</code> instead.</p>
-        </details>
-        <details>
-          <summary>Does my code or my notes leave my computer?</summary>
-          <p>No. Everything is stored in the <code>.memos</code> folder inside your project, and this dashboard
-            only talks to MEM-OS on your own computer.</p>
-        </details>
-        <details>
-          <summary>Can I break something by clicking around?</summary>
-          <p>No. This dashboard only shows information. The only buttons that change anything are on the
-            "Needs your check" tab, and even a discarded note is kept as history.</p>
-        </details>
-      </div>
-    </section>
-  </main>
+        <h2 class="label">Common questions</h2>
+        <div class="faq">
+          <details>
+            <summary>Why is everything empty?</summary>
+            <p>Memories appear when an AI assistant works on the project. Run <code>memos init</code> once in the
+              project folder, then open the project in Claude Code, Cursor or Antigravity and ask it to do some
+              work. Changes appear while <code>memos watch</code> is running in a terminal.</p>
+          </details>
+          <details>
+            <summary>Do I have to write the memories myself?</summary>
+            <p>No. The assistant writes them while it works. You only answer the questions on the
+              "Check" tab when it was unsure about something.</p>
+          </details>
+          <details>
+            <summary>I switched to another AI. How does it get the memories?</summary>
+            <p>Claude Code, Cursor, Antigravity, Copilot, Kilo Code and OpenCode read them by themselves when they start. For ChatGPT,
+              open "Handoff", press "Copy text" and paste it as your first message.</p>
+          </details>
+          <details>
+            <summary>I can't pay for Claude Code or Cursor. What can I use?</summary>
+            <p>Four free assistants work with MEM-OS and share the same memory: <b>Antigravity</b> (free tier),
+              <b>VS Code with GitHub Copilot Free</b>, <b>VS Code with the Kilo Code extension</b> (free models)
+              and <b>OpenCode</b> (open source, free models).
+              <code>memos init</code> sets up all of them. When one runs out of free use, open the project in the next
+              one: it reads the same memory and continues.</p>
+          </details>
+          <details>
+            <summary>Are my passwords or API keys saved?</summary>
+            <p>No. Before anything is saved, MEM-OS removes things that look like keys, passwords and tokens
+              and stores <code>[REDACTED]</code> instead.</p>
+          </details>
+          <details>
+            <summary>Does my code or my memory leave my computer?</summary>
+            <p>No. Everything is stored in the <code>.memos</code> folder inside your project, and this dashboard
+              only talks to MEM-OS on your own computer.</p>
+          </details>
+          <details>
+            <summary>Can I break something by clicking around?</summary>
+            <p>No. This dashboard mostly shows information. The only buttons that change anything are on the
+              "Check" tab, and even a discarded memory is kept as history.</p>
+          </details>
+        </div>
+      </section>
+    </main>
 
-  <footer class="foot muted small">This page only shows information, except the buttons on "Needs your check".
-    Data comes from MEM-OS on your computer (<span id="api-addr"></span>).</footer>
+    <footer class="foot mono">
+      <span>// your memory stays on this computer · <span id="api-addr"></span></span>
+      <span>// always iterating, always remembering</span>
+    </footer>
+  </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
