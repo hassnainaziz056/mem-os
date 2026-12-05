@@ -244,6 +244,6 @@ def test_api_marks_commits_online_or_not(pushed_repo, tmp_path):
     tracker.poll()
     store.add_event("commit", branch="feature/x", commit_hash="0" * 40, detail="branch never pushed")
 
-    got = {e["detail"]: e.get("online") for e in TestClient(create_app(tmp_path)).get("/api/events").json()
+    got = {e["detail"]: e.get("online") for e in TestClient(create_app(tmp_path), base_url="http://127.0.0.1").get("/api/events").json()
            if e["kind"] == "commit"}
     assert got == {"pushed one": True, "not pushed yet": False, "branch never pushed": None}

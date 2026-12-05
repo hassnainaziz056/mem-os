@@ -1,7 +1,8 @@
 """REST API over the same rules as the MCP tools, for the dashboard.
 
 Local only: it has no login, so `memos api` binds to 127.0.0.1 and must never
-be exposed to a network. Interactive docs are served at /docs.
+be exposed to a network. Requests whose Host is not 127.0.0.1 or localhost are refused
+(400), which blocks DNS-rebinding pages. Interactive docs are served at /docs.
 
 Errors are JSON {"error": "..."}:
     400  bad input (wrong type, too long, unknown action, malformed body)
@@ -20,6 +21,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from memos import projects as registry
 from memos import service
@@ -27,6 +29,9 @@ from memos.handoff.builder import build_handoff_report
 from memos.observer.git_watch import online_commits
 from memos.security import validation as v
 from memos.storage.db import Store
+
+
+LOCAL_HOSTS = ["127.0.0.1", "localhost"]  # Host header names accepted (the port is ignored)
 
 
 class MemoryIn(BaseModel):
@@ -95,6 +100,10 @@ def create_app(repo: str | Path | None = None) -> FastAPI:
         allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_methods=["*"], allow_headers=["*"],
     )
+    # DNS rebinding: a web page can point its own domain at 127.0.0.1 and then call this API as
+    # "same origin", which CORS does not stop. The Host header still carries that domain, so only
+    # requests addressed to the loopback names are served (any other Host gets 400).
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
 
     @app.exception_handler(v.BlockedError)
     async def blocked(_: Request, e: v.BlockedError):

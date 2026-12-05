@@ -133,7 +133,7 @@ def test_rest_returns_stats_and_mcp_takes_budget(tmp_path, monkeypatch):
     from memos.mcp import server
 
     fake_project.build(tmp_path)
-    body = TestClient(create_app(tmp_path)).get("/api/handoff", params={"task": "auth", "max_tokens": 600}).json()
+    body = TestClient(create_app(tmp_path), base_url="http://127.0.0.1").get("/api/handoff", params={"task": "auth", "max_tokens": 600}).json()
     assert body["est_tokens"] <= 600 and body["max_tokens"] == 600 and body["included"] < body["candidates"]
 
     monkeypatch.setattr(server, "_stores", {})
@@ -195,7 +195,7 @@ def test_front_doors_use_the_automatic_size(tmp_path, monkeypatch):
 
     s = Store(tmp_path)
     _tasks(s, 50)
-    body = TestClient(create_app(tmp_path)).get("/api/handoff").json()
+    body = TestClient(create_app(tmp_path), base_url="http://127.0.0.1").get("/api/handoff").json()
     assert body["auto"] and body["max_tokens"] == 3000 and body["included"] == 50
 
     monkeypatch.setattr(server, "_stores", {})

@@ -7,7 +7,7 @@ from tests.secret_corpus import positives
 
 @pytest.fixture
 def api(tmp_path):
-    return TestClient(create_app(tmp_path))
+    return TestClient(create_app(tmp_path), base_url="http://127.0.0.1")
 
 
 def save(api, **body):
@@ -130,6 +130,19 @@ def test_cors_allows_local_dashboard_only(api):
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
     bad = api.get("/api/health", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_dns_rebinding_host_is_refused(api):
+    """A page on evil.example re-pointed at 127.0.0.1 is 'same origin', so CORS cannot stop it;
+    its requests still carry Host: evil.example and must be refused before touching memory."""
+    for host in ("127.0.0.1:8765", "localhost:8765", "localhost"):
+        assert api.get("/api/health", headers={"Host": host}).status_code == 200
+    for host in ("evil.example:8765", "127.0.0.1.evil.example", "attacker.localhost"):
+        assert api.get("/api/memories", headers={"Host": host}).status_code == 400
+        r = api.post("/api/memories", headers={"Host": host},
+                     json={"type": "decision", "content": "Planted by a web page"})
+        assert r.status_code == 400
+    assert api.get("/api/memories").json() == []  # nothing was written
 
 
 # ---- one memory, two front doors ---------------------------------------------------------
