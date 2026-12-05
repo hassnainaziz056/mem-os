@@ -142,7 +142,7 @@ memos api
 python -m http.server 5173 --bind 127.0.0.1 --directory dashboard
 ```
 Open http://127.0.0.1:5173. Written for beginners: a setup checklist with copy-paste commands,
-"The story so far" in plain English, every project's notes, what changed, notes to check, the
+a welcome summary (what to do next, what not to try again, the last change), every project's notes, what changed, notes to check, the
 handoff brief, and a Help tab that explains every word. Details: [dashboard/README.md](dashboard/README.md).
 
 ## Code layout
