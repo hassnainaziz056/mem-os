@@ -6,7 +6,7 @@ from pathlib import Path
 
 from memos import integrations
 from memos import projects as registry
-from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report, estimate_tokens
+from memos.handoff.builder import build_handoff_report, estimate_tokens
 from memos.storage.db import Store
 
 
@@ -15,12 +15,13 @@ def main() -> None:
     parser.add_argument("--repo", default=".", help="project repository (default: current folder)")
     sub = parser.add_subparsers(dest="cmd", required=True)
     i = sub.add_parser("init", help="create .memos/ and connect Claude Code, Cursor, Antigravity, "
-                                    "VS Code (Copilot) and Kilo Code to this project")
+                                    "VS Code (Copilot), Kilo Code and OpenCode to this project")
     i.add_argument("--no-assistant-files", action="store_true", help="only create the database")
     h = sub.add_parser("handoff", help="print or export the handoff brief")
     h.add_argument("--task", help="current task, to focus the brief")
     h.add_argument("--out", help="write Markdown to this file (e.g. for ChatGPT)")
-    h.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS, help="size budget for the brief")
+    h.add_argument("--max-tokens", type=int, default=None,
+                   help="exact size budget for the brief (default: automatic, 1500 growing in steps of 1500 up to 6000)")
     h.add_argument("--for", dest="for_", choices=["assistant", "chatgpt"], default="assistant",
                    help="chatgpt: add instructions for assistants that cannot call MEM-OS tools")
     sv = sub.add_parser("serve", help="run the MCP server over stdio")
@@ -132,7 +133,7 @@ def main() -> None:
         existing = gitignore.read_text() if gitignore.exists() else ""
         # the database, and MCP configs that hold this machine's absolute paths, stay out of git
         missing = [p for p in (".memos/", ".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json",
-                                                 ".kilo/kilo.json") if p not in existing.splitlines()]
+                                                 ".kilo/kilo.json", "opencode.json") if p not in existing.splitlines()]
         if missing:
             sep = "\n" if existing and not existing.endswith("\n") else ""
             gitignore.write_text(existing + sep + "\n".join(missing) + "\n")
@@ -144,7 +145,9 @@ def main() -> None:
             print("Open the project in your assistant and turn on the `mem-os` MCP server:\n"
                   "  Claude Code / Cursor: approve it when asked\n"
                   "  VS Code (Copilot): open .vscode/mcp.json and click Start, then use Agent mode\n"
-                  "  Kilo Code: reload VS Code; approve the mem-os tools the first time")
+                  "  Kilo Code: reload VS Code; approve the mem-os tools the first time\n"
+                  "  OpenCode: run `opencode` in the project folder (it must be a Git repository); "
+                  "`opencode mcp list` shows mem-os")
     elif args.cmd == "handoff":
         if args.for_ == "chatgpt":
             text = integrations.chatgpt_export(store, args.task, args.max_tokens)
@@ -166,7 +169,8 @@ def main() -> None:
             parser.error(str(e))
         print(f"Obsidian vault written to {r.path}\n"
               f"  {r.memories} memories, {r.files} files, {r.folders} folders, {r.commits} commits, {r.branches} branches\n"
-              "Open it in Obsidian (Open folder as vault), then open Graph view. Run this again to refresh it.")
+              "Open it in Obsidian (Open folder as vault), then open Graph view.\n"
+              "It refreshes by itself while MEM-OS runs (after each save); run this to refresh it right now.")
     elif args.cmd == "timeline":
         from memos.timeline.query import format_timeline, timeline
         print(format_timeline(timeline(store, args.path, args.branch, args.limit)))

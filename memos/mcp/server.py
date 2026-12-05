@@ -17,7 +17,6 @@ from mcp.server.mcpserver import Context, MCPServer
 
 from memos import projects as registry
 from memos import service
-from memos.handoff.builder import DEFAULT_MAX_TOKENS
 from memos.handoff.builder import build_handoff as _build_handoff
 from memos.security import validation as v
 from memos.security.secrets import redact
@@ -291,15 +290,16 @@ def recent_events(limit: int = 20, project: str = "", ctx: Context | None = None
 
 @mcp.tool()
 @_friendly
-def build_handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS, project: str = "",
+def build_handoff(task: str | None = None, max_tokens: int | None = None, project: str = "",
                   ctx: Context | None = None) -> str:
     """Build a compact handoff brief so another assistant can continue the work.
     Call this first, before answering, in any conversation about this project.
 
     task: what you are about to work on; memories related to it are put first.
-    max_tokens: size budget for the brief (default 1500).
+    max_tokens: size budget for the brief. Leave it empty: the brief then grows by itself from
+        1500 tokens in steps of 1500 (up to 6000) until every current memory fits.
     """
-    return _build_handoff(store(project, ctx), task, max(200, max_tokens))
+    return _build_handoff(store(project, ctx), task, None if max_tokens is None else max(200, max_tokens))
 
 
 # ---- prompts (chat apps show these in their "+" / attach menu) ----------------------
@@ -319,7 +319,7 @@ session can continue from here.
 def project_brief(task: str = "", project: str = "", ctx: Context | None = None) -> str:
     """task (optional): what you want to work on; related memories are put first."""
     s = store(project, ctx)
-    return BRIEF_PROMPT.format(name=s.repo.name) + _build_handoff(s, task.strip() or None, DEFAULT_MAX_TOKENS)
+    return BRIEF_PROMPT.format(name=s.repo.name) + _build_handoff(s, task.strip() or None)
 
 
 def main() -> None:

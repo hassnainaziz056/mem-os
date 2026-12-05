@@ -75,6 +75,30 @@ def test_missing_folder_is_reported_not_crashed(tmp_path):
     assert "no longer exists" in api.get("/api/memories", params={"project": "old"}).json()["error"]
 
 
+def test_dashboard_can_remove_a_project_and_undo_it(two_projects):
+    rag, ds = two_projects
+    api = TestClient(create_app())
+    api.post("/api/memories", params={"project": rag["id"]}, json={"type": "decision", "content": "Use FAISS"})
+
+    r = api.delete(f"/api/projects/{rag['id']}")
+    assert r.status_code == 200 and r.json()["removed"]["id"] == rag["id"]
+    assert [p["id"] for p in api.get("/api/projects").json()] == [ds["id"]]
+    assert api.get("/api/memories", params={"project": rag["id"]}).status_code == 404
+    assert api.delete(f"/api/projects/{rag['id']}").status_code == 404      # already gone
+
+    restored = api.post(f"/api/projects/{rag['id']}/restore").json()["restored"]
+    assert restored["id"] == rag["id"]
+    # its memory was never deleted
+    assert [m["content"] for m in api.get("/api/memories", params={"project": rag["id"]}).json()] == ["Use FAISS"]
+    assert api.post(f"/api/projects/{rag['id']}/restore").status_code == 404  # only once
+
+
+def test_restore_only_brings_back_what_this_api_removed(two_projects):
+    api = TestClient(create_app())
+    assert api.post("/api/projects/never-listed/restore").status_code == 404
+    assert api.delete("/api/projects/nope").status_code == 404
+
+
 def test_cli_projects(tmp_path, monkeypatch, capsys):
     def run(*args):
         monkeypatch.setattr(sys, "argv", ["memos", *args])

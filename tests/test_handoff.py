@@ -140,3 +140,67 @@ def test_rest_returns_stats_and_mcp_takes_budget(tmp_path, monkeypatch):
     monkeypatch.setenv("MEMOS_REPO", str(tmp_path))
     small, large = server.build_handoff("auth", 300), server.build_handoff("auth", 3000)
     assert len(small) < len(large)
+
+
+# ---- automatic size: 1500, then +1500 per step, never above 6000 ------------------------------
+
+def _tasks(s: Store, n: int) -> None:
+    for i in range(n):  # ~150 characters per line in the brief, about 37 tokens
+        s.add_memory("task", f"task {i:03d}: wire the reporting module to the new storage layer and keep the old "
+                             f"export working until every caller has moved over", "cursor")
+
+
+def test_auto_size_stays_at_1500_for_a_small_project(tmp_path):
+    s = Store(tmp_path)
+    _tasks(s, 5)
+    r = build_handoff_report(s)
+    assert (r.auto, r.step, r.max_tokens, r.ceiling) == (True, 1, 1500, 6000)
+    assert r.included == r.candidates == 5
+
+
+def test_auto_size_grows_one_step_when_memories_do_not_fit(tmp_path):
+    s = Store(tmp_path)
+    _tasks(s, 50)  # about 7,500 characters: too much for 1500 tokens, enough room in 3000
+    assert build_handoff_report(s, max_tokens=1500).included < 50
+    r = build_handoff_report(s)
+    assert (r.step, r.max_tokens) == (2, 3000)
+    assert r.included == r.candidates == 50 and r.est_tokens <= 3000
+    assert "search_memory" not in r.markdown
+
+
+def test_auto_size_never_goes_above_6000(tmp_path):
+    s = Store(tmp_path)
+    _tasks(s, 400)  # far more than 6000 tokens of memories
+    r = build_handoff_report(s)
+    assert (r.step, r.max_tokens, r.ceiling) == (4, 6000, 6000)
+    assert r.est_tokens <= 6000
+    assert r.included < r.candidates and "Call search_memory for the rest" in r.markdown
+
+
+def test_an_explicit_size_is_used_exactly(tmp_path):
+    s = Store(tmp_path)
+    _tasks(s, 50)
+    r = build_handoff_report(s, max_tokens=1500)
+    assert (r.auto, r.max_tokens, r.ceiling) == (False, 1500, 1500)
+    assert r.est_tokens <= 1500 and r.included < r.candidates
+
+
+def test_front_doors_use_the_automatic_size(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from memos import integrations
+    from memos.api.app import create_app
+    from memos.handoff.builder import estimate_tokens
+    from memos.mcp import server
+
+    s = Store(tmp_path)
+    _tasks(s, 50)
+    body = TestClient(create_app(tmp_path)).get("/api/handoff").json()
+    assert body["auto"] and body["max_tokens"] == 3000 and body["included"] == 50
+
+    monkeypatch.setattr(server, "_stores", {})
+    monkeypatch.setenv("MEMOS_REPO", str(tmp_path))
+    assert len(ids_in(server.build_handoff())) == 50
+
+    text = integrations.chatgpt_export(s, None)  # instructions + brief share the size
+    assert estimate_tokens(text) <= 3000 and len(ids_in(text)) == 50

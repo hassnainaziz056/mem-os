@@ -23,7 +23,8 @@ from pydantic import BaseModel
 
 from memos import projects as registry
 from memos import service
-from memos.handoff.builder import DEFAULT_MAX_TOKENS, build_handoff_report
+from memos.handoff.builder import build_handoff_report
+from memos.observer.git_watch import online_commits
 from memos.security import validation as v
 from memos.storage.db import Store
 
@@ -129,6 +130,30 @@ def create_app(repo: str | Path | None = None) -> FastAPI:
             out.append(item)
         return out
 
+    removed: dict[str, dict] = {}  # projects taken off the list while this API runs, so Undo can bring them back
+
+    @app.delete("/api/projects/{id}")
+    def remove_project(id: str):
+        """Take a project off the list. Its memory (<project>/.memos) is not touched."""
+        entry = registry.find(id)
+        if entry is None or entry["id"] != id:
+            raise v.NotFoundError(f"Unknown project '{id}'.")
+        registry.unregister(id)
+        store = stores.pop(id, None)
+        if store is not None:
+            store.conn.close()
+        removed[id] = entry
+        return {"removed": entry}
+
+    @app.post("/api/projects/{id}/restore")
+    def restore_project(id: str):
+        """Undo a removal made by this API. Only those projects can come back this way; the API
+        never lists an arbitrary folder (use `memos projects add <folder>` for that)."""
+        entry = removed.pop(id, None)
+        if entry is None:
+            raise v.NotFoundError(f"Project '{id}' was not removed here, so it cannot be restored.")
+        return {"restored": registry.register(entry["path"])}
+
     @app.get("/api/health")
     def health(store: Store = Depends(current)):
         entry = registry.find(str(store.repo))
@@ -184,11 +209,22 @@ def create_app(repo: str | Path | None = None) -> FastAPI:
 
     @app.get("/api/events")
     def events(limit: int = 50, store: Store = Depends(current)):
-        return [_row(e) for e in store.recent_events(limit)]
+        """Commit events also get `online`: true when the commit is on the branch's online copy
+        (e.g. origin/main, so pushed to GitHub), false when not yet, null when that branch has
+        no online copy (no remote, or never pushed)."""
+        rows = [_row(e) for e in store.recent_events(limit)]
+        commits = [r for r in rows if r["kind"] == "commit" and r["commit_hash"]]
+        if commits:
+            online = online_commits(store.repo, {r["branch"] for r in commits if r["branch"]})
+            for r in commits:
+                pushed = online.get(r["branch"])
+                r["online"] = None if pushed is None else r["commit_hash"] in pushed
+        return rows
 
     @app.get("/api/handoff")
-    def handoff(task: str | None = None, max_tokens: int = DEFAULT_MAX_TOKENS, store: Store = Depends(current)):
-        """The brief plus its size stats (chars, est_tokens, included / candidates memories)."""
-        return asdict(build_handoff_report(store, task, max(200, max_tokens)))
+    def handoff(task: str | None = None, max_tokens: int | None = None, store: Store = Depends(current)):
+        """The brief plus its size stats (chars, est_tokens, included / candidates memories).
+        Without max_tokens the size is automatic: 1500, 3000, 4500 or 6000 (auto, step, ceiling say which)."""
+        return asdict(build_handoff_report(store, task, None if max_tokens is None else max(200, max_tokens)))
 
     return app

@@ -26,7 +26,7 @@ def cli(repo, *args):
 def test_init_writes_all_files(tmp_path):
     out = cli(tmp_path, "init")
     for path in ["CLAUDE.md", ".mcp.json", ".cursor/rules/mem-os.mdc", ".cursor/mcp.json", "AGENTS.md",
-                 ".agent/rules/mem-os.md", ".vscode/mcp.json", ".kilo/kilo.json"]:
+                 ".agent/rules/mem-os.md", ".vscode/mcp.json", ".kilo/kilo.json", "opencode.json"]:
         assert f"wrote     {path}" in out
         assert (tmp_path / path).exists()
     claude = json.loads((tmp_path / ".mcp.json").read_text())["mcpServers"]["mem-os"]
@@ -37,7 +37,8 @@ def test_init_writes_all_files(tmp_path):
     assert "alwaysApply: true" in (tmp_path / ".cursor/rules/mem-os.mdc").read_text()
     assert "build_handoff" in (tmp_path / "CLAUDE.md").read_text()
     ignored = (tmp_path / ".gitignore").read_text().splitlines()
-    assert {".memos/", ".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".kilo/kilo.json"} <= set(ignored)
+    assert {".memos/", ".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".kilo/kilo.json",
+            "opencode.json"} <= set(ignored)
 
 
 def test_init_connects_vscode_copilot_and_kilo_code(tmp_path):
@@ -55,11 +56,24 @@ def test_init_connects_vscode_copilot_and_kilo_code(tmp_path):
     assert kilo["environment"] == {"MEMOS_SOURCE": "kilo-code"}
 
 
+def test_init_connects_opencode_and_keeps_its_settings(tmp_path):
+    """OpenCode reads opencode.json in the project folder; only the `mem-os` entry is added."""
+    (tmp_path / "opencode.json").write_text(json.dumps({"$schema": "https://opencode.ai/config.json",
+                                                         "model": "x/y", "mcp": {"other": {"type": "remote"}}}))
+    cli(tmp_path, "init")
+    data = json.loads((tmp_path / "opencode.json").read_text())
+    assert data["model"] == "x/y" and data["mcp"]["other"] == {"type": "remote"}  # the rest is kept
+    entry = data["mcp"]["mem-os"]
+    assert entry["type"] == "local" and entry["enabled"] is True
+    assert entry["command"][0] == sys.executable and entry["command"][-1] == "serve"
+    assert entry["environment"] == {"MEMOS_SOURCE": "opencode"}
+
+
 def test_init_twice_changes_nothing(tmp_path):
     cli(tmp_path, "init")
     before = {p: (tmp_path / p).read_text() for p in ["CLAUDE.md", ".mcp.json", ".gitignore"]}
     out = cli(tmp_path, "init")
-    assert "wrote" not in out and out.count("unchanged") == 8
+    assert "wrote" not in out and out.count("unchanged") == 9
     assert before == {p: (tmp_path / p).read_text() for p in before}
 
 

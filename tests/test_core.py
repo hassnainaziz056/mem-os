@@ -54,3 +54,44 @@ def test_handoff_excludes_superseded_and_includes_tasks(tmp_path):
 
     assert "Use JWT" in brief and "cookies" not in brief
     assert "refresh tokens" in brief and "abc1234" in brief
+
+
+def test_store_is_safe_to_share_between_threads(tmp_path, monkeypatch):
+    """The REST API serves the dashboard's parallel requests from worker threads that share one Store."""
+    import threading
+
+    monkeypatch.setenv("MEMOS_AUTO_VAULT", "0")
+    s = Store(tmp_path)
+    for i in range(30):
+        s.add_memory("decision", f"Decision number {i} about the theme", "claude-code")
+        s.add_event("file_change", f"src/file{i}.ts")
+    errors = []
+
+    def reader():
+        try:
+            for _ in range(150):
+                assert len(s.recent_events(500)) == 30
+                assert len(s.list_memories("decision")) >= 30
+        except Exception as e:  # pragma: no cover - only on failure
+            errors.append(repr(e))
+
+    def writer():
+        try:
+            for i in range(40):
+                s.add_event("file_change", f"src/new{i}.ts")
+        except Exception as e:  # pragma: no cover - only on failure
+            errors.append(repr(e))
+
+    threads = [threading.Thread(target=reader) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    w = threading.Thread(target=writer)
+    r = [threading.Thread(target=lambda: [s.list_memories("decision") for _ in range(100)]) for _ in range(4)]
+    for t in [w, *r]:
+        t.start()
+    for t in [w, *r]:
+        t.join()
+    assert errors == [] and len(s.recent_events(500)) == 70

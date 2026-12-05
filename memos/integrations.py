@@ -2,7 +2,7 @@
 
 `memos init` writes them. One rules text is rendered for Claude Code (CLAUDE.md),
 Cursor (.cursor/rules/mem-os.mdc), Antigravity (AGENTS.md, .agent/rules/mem-os.md), and
-VS Code with GitHub Copilot or Kilo Code (both read AGENTS.md). It ends
+VS Code with GitHub Copilot or Kilo Code, and OpenCode (all three read AGENTS.md). It ends
 with the project's MEM-OS name, so an assistant whose MEM-OS server serves every project
 (Antigravity: `memos antigravity`) tells it which one. Writing is idempotent and never touches text
 outside the MEM-OS block of an existing CLAUDE.md or AGENTS.md.
@@ -117,6 +117,12 @@ def kilo_entry(repo: Path) -> dict:
             "enabled": True}
 
 
+def opencode_entry(repo: Path) -> dict:
+    """OpenCode format: opencode.json in the project folder, top-level `mcp`, command as one list."""
+    return {"type": "local", "command": _server_command(repo), "environment": {"MEMOS_SOURCE": "opencode"},
+            "enabled": True}
+
+
 def install(repo: str | Path) -> dict[str, bool]:
     """Write all integration files. Returns {relative path: changed?}."""
     from memos import projects as registry
@@ -131,6 +137,7 @@ def install(repo: str | Path) -> dict[str, bool]:
         ".agent/rules/mem-os.md": _write_if_changed(repo / ".agent/rules/mem-os.md", rules),
         ".vscode/mcp.json": _write_json_entry(repo / ".vscode/mcp.json", "servers", vscode_entry(repo)),
         ".kilo/kilo.json": _write_json_entry(repo / ".kilo/kilo.json", "mcp", kilo_entry(repo)),
+        "opencode.json": _write_json_entry(repo / "opencode.json", "mcp", opencode_entry(repo)),
     }
     return results
 
@@ -166,13 +173,17 @@ def connect_antigravity(remove: bool = False, agy: str | Path | None = None) -> 
     return [" ".join(c) for c in commands]
 
 
-def chatgpt_export(store, task: str | None, max_tokens: int) -> str:
-    """Handoff for assistants that cannot call tools: instructions + brief, within `max_tokens` overall."""
+def chatgpt_export(store, task: str | None, max_tokens: int | None = None) -> str:
+    """Handoff for assistants that cannot call tools: instructions + brief, within `max_tokens` overall
+    (None = automatic size, 1500 up to 6000 tokens, the instructions included)."""
     from memos.handoff.builder import build_handoff_report, estimate_tokens
 
-    budget = max(200, max_tokens - estimate_tokens(CHATGPT_PREAMBLE))
     # ChatGPT cannot call search_memory, so point it back to the developer instead
     hint = "Ask me if you need context that is not in this brief."
+    preamble = estimate_tokens(CHATGPT_PREAMBLE)
+    if max_tokens is None:
+        return CHATGPT_PREAMBLE + build_handoff_report(store, task, None, more_hint=hint, reserve_tokens=preamble).markdown
+    budget = max(200, max_tokens - preamble)
     return CHATGPT_PREAMBLE + build_handoff_report(store, task, budget, more_hint=hint).markdown
 
 

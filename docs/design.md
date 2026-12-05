@@ -22,7 +22,7 @@ Each project repository gets its own folder: `<repo>/.memos/memos.db` (SQLite). 
 | Field       | Type    | Notes |
 |-------------|---------|-------|
 | id          | INTEGER | primary key |
-| kind        | TEXT    | `file_change` \| `commit` \| `branch_switch` |
+| kind        | TEXT    | `file_change` \| `commit` \| `branch_switch` \| `push` (the branch's online copy, e.g. `origin/main`, moved: commits are now on GitHub; `path` holds the ref; `git fetch` also counts) |
 | path        | TEXT    | changed file path (nullable) |
 | branch      | TEXT    | nullable |
 | commit_hash | TEXT    | nullable |
@@ -66,14 +66,14 @@ Same rules as the MCP tools (both call `memos/service.py`). Errors are JSON `{"e
 | GET | `/api/review` | review queue |
 | POST | `/api/review/{id}` | body `{action: approve\|reject, content?}` |
 | GET | `/api/search?q=&limit=` | search active memories |
-| GET | `/api/events?limit=` | development timeline |
+| GET | `/api/events?limit=` | development timeline; commit events also carry `online`: true (on the branch's online copy), false (not pushed yet), null (branch has no online copy) |
 | GET | `/api/handoff?task=` | `{task, markdown}` |
 
 Status codes: 400 bad input, 404 not found, 422 blocked (private key). Localhost only, no login.
 
 ## Handoff Builder (`memos/handoff/builder.py`)
 Pipeline: select active memories, rank by relevance to the task, fit a token budget by priority, render Markdown with size stats.
-- Budget: `max_tokens` (default 1500), estimated as characters / 4. Exposed in MCP `build_handoff(task, max_tokens)`, REST `GET /api/handoff?task=&max_tokens=` (returns `markdown, chars, est_tokens, included, candidates`) and `memos handoff --max-tokens`.
+- Budget: estimated as characters / 4. Automatic by default: the brief starts at 1500 tokens and grows in steps of 1500 (3000, 4500, 6000) until every current memory fits, never above 6000; the result reports `auto`, `step` and `ceiling`. An explicit `max_tokens` is used exactly. Exposed in MCP `build_handoff(task, max_tokens)`, REST `GET /api/handoff?task=&max_tokens=` (returns `markdown, chars, est_tokens, included, candidates`) and `memos handoff --max-tokens`.
 - Priority when space runs out: 1 pending tasks, 2 errors / failed attempts, 3 decisions, 4 newest 3 state notes, 5 requirements, 6 grouped events, 7 needs_review (own section, marked unconfirmed). With a task given, unrelated errors, decisions and requirements, and older state notes, go last.
 - Never included: superseded, rejected, done.
 - Same input always gives the same brief (needed for fair evaluation).

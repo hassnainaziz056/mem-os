@@ -2,12 +2,13 @@
 """SQLite storage for memories and development events (see docs/design.md)."""
 
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 MEMORY_TYPES = {"decision", "task", "requirement", "error", "state_note"}
 CONFIDENCE = {"confirmed", "likely", "needs_review"}
-EVENT_KINDS = {"file_change", "commit", "branch_switch"}
+EVENT_KINDS = {"file_change", "commit", "branch_switch", "push"}  # push: path = online ref, e.g. origin/main
 
 
 SCHEMA = """
@@ -38,19 +39,73 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class _Result:
+    """A query's rows, already fetched, so no cursor is shared between threads."""
+
+    def __init__(self, cur: sqlite3.Cursor):
+        self._rows = cur.fetchall()
+        self.lastrowid = cur.lastrowid
+        self.rowcount = cur.rowcount
+
+    def fetchall(self) -> list:
+        return self._rows
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class _LockedConnection:
+    """One SQLite connection used by several threads (the REST API's workers), one statement at a time.
+
+    Sharing a connection without this let two requests run at once and fail with
+    `sqlite3.InterfaceError: bad parameter or other API misuse` (seen with the dashboard's parallel calls).
+    Each execute runs and fetches its rows under the lock.
+    """
+
+    def __init__(self, conn: sqlite3.Connection):
+        self._conn = conn
+        self._lock = threading.RLock()
+
+    def execute(self, sql: str, params=()) -> _Result:
+        with self._lock:
+            return _Result(self._conn.execute(sql, params))
+
+    def executescript(self, script: str) -> None:
+        with self._lock:
+            self._conn.executescript(script)
+
+    def commit(self) -> None:
+        with self._lock:
+            self._conn.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+
 class Store:
     def __init__(self, repo_path: str | Path):
         self.repo = Path(repo_path).resolve()
         db_dir = self.repo / ".memos"
         db_dir.mkdir(exist_ok=True)
-        # check_same_thread=False: the REST API serves requests from worker threads.
-        # Safe because Python's sqlite3 is built in serialized mode (sqlite3.threadsafety == 3).
-        self.conn = sqlite3.connect(db_dir / "memos.db", check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        # check_same_thread=False: the REST API serves requests from worker threads; _LockedConnection
+        # makes them take turns, because concurrent statements on one connection are not safe.
+        raw = sqlite3.connect(db_dir / "memos.db", check_same_thread=False)
+        raw.row_factory = sqlite3.Row
+        self.conn = _LockedConnection(raw)
         self.conn.executescript(SCHEMA)
 
         # The index is loaded only when semantic search is first used.
         self._semantic_index = None
+
+    def _commit(self) -> None:
+        """Save, then ask for this project's Obsidian vault to be refreshed (see memos/export/autovault.py)."""
+        self.conn.commit()
+        from memos.export import autovault  # imported here: autovault itself uses Store
+        autovault.schedule(self.repo)
 
     def _get_semantic_index(self):
         """Create the semantic index lazily."""
@@ -97,7 +152,7 @@ class Store:
         if supersedes is not None:
             self.supersede(supersedes, new_id)
 
-        self.conn.commit()
+        self._commit()
 
         if self._semantic_index is not None:
             self._semantic_index.add_memory(new_id)
@@ -112,7 +167,7 @@ class Store:
             "WHERE id=?",
             (new_id, _now(), old_id),
         )
-        self.conn.commit()
+        self._commit()
 
     def update_memory(
         self,
@@ -132,7 +187,7 @@ class Store:
             "UPDATE memories SET content=?, status=?, updated_at=? WHERE id=?",
             (new_content, new_status, _now(), id),
         )
-        self.conn.commit()
+        self._commit()
 
         # Rebuild if indexed content or status may have changed.
         if self._semantic_index is not None:
@@ -150,7 +205,7 @@ class Store:
         self.conn.execute(
             "UPDATE memories SET confidence=?, updated_at=? WHERE id=?", (confidence, _now(), id)
         )
-        self.conn.commit()
+        self._commit()
 
     def list_memories(self, type: str | None = None, status: str | None = "active",
                       confidence: str | None = None) -> list[sqlite3.Row]:
@@ -195,7 +250,7 @@ class Store:
             """,
             (_now(), id),
         )
-        self.conn.commit()
+        self._commit()
 
     def reject_memory(self, id: int) -> None:
         """Remove a rejected memory from active retrieval."""
@@ -215,7 +270,7 @@ class Store:
             """,
             (_now(), id),
         )
-        self.conn.commit()
+        self._commit()
 
         if self._semantic_index is not None:
             self._semantic_index.rebuild()
@@ -317,7 +372,7 @@ class Store:
             "VALUES (?, ?, ?, ?, ?, ?)",
             (kind, path, branch, commit_hash, detail, _now()),
         )
-        self.conn.commit()
+        self._commit()
         return cur.lastrowid
 
     def recent_events(self, limit: int = 20) -> list[sqlite3.Row]:

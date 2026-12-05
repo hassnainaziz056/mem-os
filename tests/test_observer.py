@@ -164,3 +164,86 @@ def test_folder_without_git_records_file_changes_only(tmp_path):
     watcher.step()
     got = events(watcher.store, "file_change")
     assert [(e["path"], e["detail"], e["branch"]) for e in got] == [("main.py", "added", None)]
+
+
+# ---- pushes: seen through the local copy of the online branch (origin/main) ----------
+
+@pytest.fixture
+def pushed_repo(git_repo, tmp_path_factory):
+    """git_repo with an `origin` remote (a bare repo standing in for GitHub), main pushed."""
+    remote = Repo.init(tmp_path_factory.mktemp("github") / "task-api.git", bare=True)
+    git_repo.create_remote("origin", remote.working_dir)
+    git_repo.git.push("-u", "origin", "main")
+    yield git_repo
+    remote.close()
+
+
+def test_push_recorded_with_count_and_online_ref(pushed_repo, tmp_path):
+    store = Store(tmp_path)
+    tracker = GitTracker(store, pushed_repo)
+    assert tracker.poll() == []  # an earlier push is not backfilled
+    commit_file(pushed_repo, "a.py", "first")
+    sha = commit_file(pushed_repo, "b.py", "second")
+    tracker.poll()
+    assert events(store, "push") == []  # committed only: still just on this computer
+
+    pushed_repo.git.push("origin", "main")
+    tracker.poll()
+    [e] = events(store, "push")
+    assert (e["path"], e["branch"], e["commit_hash"], e["detail"]) == ("origin/main", "main", sha, "2 commits now online")
+    assert tracker.poll() == []  # nothing new
+
+
+def test_push_restart_and_branch_switch_do_not_duplicate(pushed_repo, tmp_path):
+    store = Store(tmp_path)
+    tracker = GitTracker(store, pushed_repo)
+    commit_file(pushed_repo, "a.py", "first")
+    pushed_repo.git.push("origin", "main")
+    tracker.poll()
+    assert len(events(store, "push")) == 1
+
+    restarted = GitTracker(Store(tmp_path), pushed_repo)
+    assert restarted.poll() == []
+    pushed_repo.git.checkout("-b", "feature/auth")  # a branch with no online copy yet
+    restarted.poll()
+    pushed_repo.git.checkout("main")  # back to main: following origin/main again is not a push
+    restarted.poll()
+    assert len(events(store, "push")) == 1
+
+
+def test_first_push_of_a_new_branch(pushed_repo, tmp_path):
+    store = Store(tmp_path)
+    pushed_repo.git.checkout("-b", "feature/auth")
+    tracker = GitTracker(store, pushed_repo)
+    sha = commit_file(pushed_repo, "auth.py", "add auth")
+    tracker.poll()
+    pushed_repo.git.push("-u", "origin", "feature/auth")
+    tracker.poll()
+    [e] = events(store, "push")
+    assert (e["path"], e["commit_hash"], e["detail"]) == ("origin/feature/auth", sha, "branch now online")
+
+
+def test_repo_without_remote_never_records_a_push(git_repo, tmp_path):
+    store = Store(tmp_path)
+    tracker = GitTracker(store, git_repo)
+    commit_file(git_repo, "a.py", "local only")
+    tracker.poll()
+    assert events(store, "push") == []
+
+
+def test_api_marks_commits_online_or_not(pushed_repo, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from memos.api.app import create_app
+
+    store = Store(tmp_path)
+    tracker = GitTracker(store, pushed_repo)
+    commit_file(pushed_repo, "a.py", "pushed one")
+    pushed_repo.git.push("origin", "main")
+    commit_file(pushed_repo, "b.py", "not pushed yet")
+    tracker.poll()
+    store.add_event("commit", branch="feature/x", commit_hash="0" * 40, detail="branch never pushed")
+
+    got = {e["detail"]: e.get("online") for e in TestClient(create_app(tmp_path)).get("/api/events").json()
+           if e["kind"] == "commit"}
+    assert got == {"pushed one": True, "not pushed yet": False, "branch never pushed": None}
