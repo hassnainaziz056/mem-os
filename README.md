@@ -25,12 +25,13 @@ memos --repo C:\path\to\your-project timeline --path src/auth --branch main --li
 | File | For | Commit it? |
 |------|-----|------------|
 | `CLAUDE.md` (MEM-OS block) | Claude Code: when to read and save memory | yes |
-| `AGENTS.md` (MEM-OS block) | the same rules for Antigravity, VS Code + Copilot and Kilo Code | yes |
+| `AGENTS.md` (MEM-OS block) | the same rules for Antigravity, VS Code + Copilot, Kilo Code and OpenCode | yes |
 | `.cursor/rules/mem-os.mdc`, `.agent/rules/mem-os.md` | Cursor and Antigravity: the same rules, always on | yes |
 | `.mcp.json` | Claude Code MCP config, labelled `claude-code` | no (machine paths, git-ignored) |
 | `.cursor/mcp.json` | Cursor MCP config, labelled `cursor` | no (machine paths, git-ignored) |
 | `.vscode/mcp.json` | VS Code (GitHub Copilot agent mode), labelled `copilot` | no (machine paths, git-ignored) |
 | `.kilo/kilo.json` | Kilo Code, labelled `kilo-code` | no (machine paths, git-ignored) |
+| `opencode.json` (`mem-os` entry) | OpenCode, labelled `opencode` | no (machine paths, git-ignored) |
 
 Running `init` again is safe: unchanged files are left alone, other MCP servers in the config files are kept,
 and text outside the MEM-OS block of an existing `CLAUDE.md` is never touched.
@@ -41,7 +42,7 @@ and text outside the MEM-OS block of an existing `CLAUDE.md` is never touched.
 **Cursor:** open the project folder, go to Settings > MCP (Tools & Integrations) and turn on `mem-os` (10 tools).
 
 ### Free assistants (no subscription)
-MEM-OS is meant for developers who cannot pay for Claude Code or Cursor. Three free options work with it,
+MEM-OS is meant for developers who cannot pay for Claude Code or Cursor. Four free options work with it,
 and they share one memory, so when one free allowance runs out you continue in the next:
 
 | Assistant | Free how | Turn MEM-OS on |
@@ -49,8 +50,9 @@ and they share one memory, so when one free allowance runs out you continue in t
 | Antigravity | free tier | `memos antigravity` once (see "Several projects") |
 | VS Code + GitHub Copilot Free | monthly allowance; students get Pro free via GitHub Education | open `.vscode/mcp.json`, click **Start** above `mem-os`, then use Copilot Chat in **Agent** mode |
 | VS Code + Kilo Code extension | free models ("Auto Free" in the model picker) | reload VS Code; approve the `mem-os` tools the first time (**Approve Always**) |
+| OpenCode (terminal or desktop app) | open source; free models | run `opencode` in the project folder; `opencode mcp list` should show `mem-os connected`. OpenCode reads `opencode.json` only inside a Git repository, so run `git init` first if the folder is not one |
 
-Copilot and Kilo Code both read the rules from `AGENTS.md`. Free allowances and free models change
+Copilot, Kilo Code and OpenCode read the rules from `AGENTS.md`. Free allowances and free models change
 often; check the provider's page.
 
 Every memory records which assistant saved it: the label in the config, else the name the MCP client reports.
@@ -89,8 +91,13 @@ Writes `.memos/vault/`: one Markdown note per memory, file, folder, commit and b
 its branch and changed files, an old memory to the one that replaced it). In Obsidian choose
 **Open folder as vault**, pick `.memos/vault`, then open **Graph view**; colours show the memory
 kinds. `Project overview.md` lists the whole folder tree and `Handoff brief.md` is the brief, so an
-assistant without MEM-OS tools can read the vault as plain Markdown. Run the command again to
-refresh it (it replaces only the notes it wrote; your Obsidian settings stay). This is an export for
+assistant without MEM-OS tools can read the vault as plain Markdown.
+
+**It keeps itself up to date:** while MEM-OS is running (the assistant's MCP server, `memos api` or
+`memos watch`), every save refreshes the vault about 10 seconds later, so you never have to run the
+command yourself; Obsidian shows the new notes on its own. Run `memos obsidian` only to refresh it
+right now. Each refresh replaces only the notes MEM-OS wrote; your Obsidian settings stay. To turn
+the automatic refresh off, set `MEMOS_AUTO_VAULT=0`. This is an export for
 viewing, not a knowledge-graph engine: MEM-OS itself still stores memories in SQLite.
 
 ### Several projects
@@ -103,6 +110,7 @@ memos projects                                   # list
 memos projects add C:\path\to\rag-app            # add a folder
 memos projects remove rag-app                    # remove from the list (memory is kept)
 ```
+The dashboard's Projects page can also remove a project (Remove button, with Undo).
 Antigravity has one MCP server list for the whole computer, so it gets one shared server once:
 ```bash
 memos antigravity            # adds `mem-os` running `memos serve --auto` (undo: --remove)
@@ -121,6 +129,8 @@ memos api --port 8765                                   # every listed project
 memos --repo C:\path\to\your-project api --port 8765    # same, with this project as the default
 ```
 Each route takes `?project=<id>` (ids from `GET /api/projects`); only listed projects can be opened.
+`DELETE /api/projects/<id>` takes a project off the list (its `.memos` stays), and
+`POST /api/projects/<id>/restore` undoes that; it only restores projects this API removed.
 Open http://127.0.0.1:8765/docs for interactive docs of every endpoint.
 It only listens on 127.0.0.1 because it has no login; never expose it to a network.
 The REST API and the MCP tools use the same rules (`memos/service.py`) and the same database.
@@ -148,6 +158,6 @@ handoff brief, and a Help tab that explains every word. Details: [dashboard/READ
 | `memos/handoff/`    | Handoff Builder                        | Hasnain | v2: budget + ranking |
 | `memos/observer/`   | Git/file watcher → events              | Ali     | working (watchdog + GitPython); folders without Git: file changes only |
 | `memos/timeline/`   | event timeline queries (`memos timeline`) | Ali  | v0.1 working |
-| `memos/export/`     | Obsidian vault export (`memos obsidian`) | Hasnain | working |
+| `memos/export/`     | Obsidian vault export (`memos obsidian`, refreshed by itself after saves) | Hasnain | working |
 | `dashboard/`        | memory/timeline viewer (uses REST API) | Ali     | working, see `dashboard/README.md` |
 | `eval/`             | test repos + 8 handoff scenarios       | Ali (runs: all) | Repo A + B, S1-S8 runner, see `eval/README.md` |
