@@ -510,6 +510,7 @@ function renderMatrix(active, events) {
 }
 
 // ---- overview: recent changes strip (one bar per change, click for details) ----------
+const STRIP_SIZE = 30; // bars in the recent-changes strip: the newest 30 events
 const EV_KIND = {
   saved: ["Committed (saved on this computer)", "committed (saved on this computer)"],
   pushed: ["Pushed to GitHub", "pushed to GitHub"],
@@ -786,7 +787,7 @@ async function loadHome() {
   }
   try {
     const [all, events, brief] = await Promise.all([
-      api("/api/memories?status=all"), api("/api/events?limit=60"), api("/api/handoff").catch(() => null),
+      api("/api/memories?status=all"), api(`/api/events?limit=${STRIP_SIZE}`), api("/api/handoff").catch(() => null),
     ]);
     const active = all.filter((m) => m.status === "active");
     renderSetup({ running: true, hasProject: true, notes: active.length, events: events.length });
