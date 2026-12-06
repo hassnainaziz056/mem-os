@@ -4,7 +4,7 @@ import pytest
 from git import Repo
 
 from memos.observer.files import Debouncer, is_ignored
-from memos.observer.git_watch import GitTracker
+from memos.observer.git_watch import GitTracker, commit_files
 from memos.observer.watcher import ProjectWatcher
 from memos.storage.db import Store
 
@@ -247,3 +247,55 @@ def test_api_marks_commits_online_or_not(pushed_repo, tmp_path):
     got = {e["detail"]: e.get("online") for e in TestClient(create_app(tmp_path), base_url="http://127.0.0.1").get("/api/events").json()
            if e["kind"] == "commit"}
     assert got == {"pushed one": True, "not pushed yet": False, "branch never pushed": None}
+
+
+# ---- which files each commit changed (for "edited, then committed" on the dashboard) --------
+
+def test_commit_files_lists_changed_paths(git_repo, tmp_path):
+    root = git_repo.head.commit.hexsha
+    (tmp_path / "src").mkdir()
+    sha = commit_file(git_repo, "src/app.py", "add app")
+    git_repo.index.move(["src/app.py", "src/main.py"])  # a rename lists both names
+    git_repo.index.remove([".gitignore"], working_tree=True)
+    renamed = git_repo.index.commit("rename and delete").hexsha
+
+    got = commit_files(tmp_path, [sha, renamed, root, "f" * 40])
+    assert got[sha]["files"] == ["src/app.py"]  # forward slashes, like file events
+    assert sorted(got[renamed]["files"]) == [".gitignore", "src/app.py", "src/main.py"]
+    assert got[root]["files"] == [".gitignore"]  # the first commit lists what it added
+    assert "f" * 40 not in got  # a commit Git no longer has is left out
+    assert got[sha]["committed_at"].startswith(str(git_repo.commit(sha).committed_datetime.year))
+
+
+def test_commit_files_merge_lists_changes_from_its_first_parent(git_repo, tmp_path):
+    git_repo.git.checkout("-b", "feature")
+    commit_file(git_repo, "feature.py", "feature work")
+    git_repo.git.checkout("main")
+    commit_file(git_repo, "main.py", "main work")
+    git_repo.git.merge("feature", "--no-ff", "-m", "merge feature")
+    merge = git_repo.head.commit.hexsha
+    assert commit_files(tmp_path, [merge])[merge]["files"] == ["feature.py"]
+
+
+def test_commit_files_outside_git_is_empty(tmp_path):
+    assert commit_files(tmp_path, ["a" * 40]) == {}
+
+
+def test_api_gives_each_commit_its_files_and_time(git_repo, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from memos.api.app import create_app
+
+    store = Store(tmp_path)
+    tracker = GitTracker(store, git_repo)
+    sha = commit_file(git_repo, "a.py", "add a")
+    tracker.poll()
+    store.add_event("commit", branch="main", commit_hash="0" * 40, detail="history rewritten")
+    store.add_event("file_change", path="a.py", detail="modified")
+
+    rows = TestClient(create_app(tmp_path), base_url="http://127.0.0.1").get("/api/events").json()
+    by = {e["detail"]: e for e in rows}
+    assert by["add a"]["files"] == ["a.py"] and by["add a"]["commit_hash"] == sha
+    assert by["add a"]["committed_at"]
+    assert by["history rewritten"]["files"] is None and by["history rewritten"]["committed_at"] is None
+    assert "files" not in by["modified"]  # only commits get them

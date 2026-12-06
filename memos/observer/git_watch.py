@@ -73,6 +73,38 @@ def online_commits(repo_path, branches, limit: int = 5000) -> dict[str, set[str]
     return out
 
 
+def commit_files(repo_path, shas, batch: int = 200) -> dict[str, dict]:
+    """For each commit sha: {"files": [paths it changed], "committed_at": ISO time}. Paths are
+    relative to the repo with forward slashes, like file events; a merge lists what it changed
+    against its first parent. Commits that no longer exist are left out, and so is everything
+    when the folder is not a Git repo. Read-only."""
+    out: dict[str, dict] = {}
+    try:
+        repo = Repo(repo_path)
+    except Exception:  # not a Git repo (InvalidGitRepositoryError, NoSuchPathError)
+        return out
+    with repo:
+        known = []
+        for sha in dict.fromkeys(shas):  # unique, order kept
+            try:  # one long-running `git cat-file` answers all of these
+                if repo.odb.info(bytes.fromhex(sha)).type == b"commit":
+                    known.append(sha)
+            except Exception:  # history rewritten (commit gone) or not a full hex sha
+                continue
+        for i in range(0, len(known), batch):
+            try:
+                text = repo.git(c="core.quotepath=off").log(
+                    "--no-walk=unsorted", "--name-only", "--no-renames", "--diff-merges=first-parent",
+                    "--format=%x01%H %cI", *known[i:i + batch], "--")
+            except GitCommandError:
+                continue
+            for block in text.split("\x01")[1:]:
+                head, *files = block.strip("\n").split("\n")
+                sha, _, when = head.partition(" ")
+                out[sha] = {"files": [f for f in files if f], "committed_at": when}
+    return out
+
+
 def _head_sha(repo: Repo) -> str | None:
     try:
         return repo.head.commit.hexsha

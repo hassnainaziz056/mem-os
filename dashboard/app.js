@@ -518,6 +518,21 @@ const EV_KIND = {
   deleted: ["File deleted", "file deleted"],
   branch: ["Switched branch", "branch switch"],
 };
+const FILE_CATS = ["edited", "created", "deleted"];
+
+// For each file change, the first later commit that saved that file (by the commit's own time,
+// read from Git), or null. Saves after the last commit, files left out of a commit and files Git
+// ignores keep null. A save that was undone before committing also keeps null: Git saw no change.
+function committedIn(chron) {
+  const commits = chron.filter((e) => e.kind === "commit" && Array.isArray(e.files))
+    .map((e) => ({ e, t: Date.parse(e.committed_at || e.created_at), files: new Set(e.files) }))
+    .sort((a, b) => a.t - b.t);
+  return chron.map((e) => {
+    if (!FILE_CATS.includes(evCategory(e)) || !e.path) return null;
+    const t = Date.parse(e.created_at);
+    return commits.find((c) => c.t >= t && c.files.has(e.path))?.e || null;
+  });
+}
 function evCategory(e) {
   if (e.kind === "commit") return "saved";
   if (e.kind === "push") return "pushed";
@@ -541,13 +556,13 @@ function closeEvPop() {
 document.addEventListener("click", (ev) => { if (evPop && !evPop.node.contains(ev.target)) closeEvPop(); });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && evPop) { const b = evPop.btn; closeEvPop(); b.focus(); } });
 
-function openEvPop(btn, e, i, n) {
+function openEvPop(btn, e, i, n, saved, gitKnown) {
   const strip = $("#event-strip");
   const cat = evCategory(e);
   const lines = [
     el("button", { type: "button", class: "ev-x", "aria-label": "Close", onclick: closeEvPop }, "×"),
     el("div", { class: `ev-kind c-${cat}` }, EV_KIND[cat][0]),
-    el("div", {}, ["edited", "created", "deleted"].includes(cat) ? (e.path || "a file") : evText(e, cat)),
+    el("div", {}, FILE_CATS.includes(cat) ? (e.path || "a file") : evText(e, cat)),
     el("div", { class: "ev-meta" }, [`change ${i + 1} of ${n}`, fullTime(e.created_at),
       e.branch && cat !== "branch" ? `branch ${e.branch}` : "", (e.commit_hash || "").slice(0, 7)].filter(Boolean).join(" · ")),
   ];
@@ -555,6 +570,10 @@ function openEvPop(btn, e, i, n) {
   if (cat === "saved" && e.online === false) lines.push(el("div", { class: "ev-gh no" }, "Not on GitHub yet: run git push to copy it there."));
   if (cat === "saved" && e.online == null) lines.push(el("div", { class: "ev-gh" }, "This project is not linked to GitHub, so it stays on this computer."));
   if (cat === "pushed") lines.push(el("div", { class: "ev-gh yes" }, "Your commits up to this point are now on GitHub."));
+  if (FILE_CATS.includes(cat) && saved) lines.push(el("div", { class: "ev-gh yes" },
+    `✓ Then committed: saved in commit ${saved.commit_hash.slice(0, 7)} “${saved.detail || "(no message)"}”.`));
+  if (FILE_CATS.includes(cat) && !saved && gitKnown) lines.push(el("div", { class: "ev-gh no" },
+    "Not in a commit yet. If git status says nothing to commit, this save left the file as it was, or Git ignores the file."));
   const node = el("div", { class: "ev-pop", role: "status" }, lines);
   strip.append(node);
   const sr = strip.getBoundingClientRect(), br = btn.getBoundingClientRect(), pw = node.offsetWidth;
@@ -570,15 +589,19 @@ function renderEventStrip(events) {
   closeEvPop();
   const chron = [...events].reverse(); // oldest first
   const seen = new Set(chron.map(evCategory));
+  const saved = committedIn(chron);
+  const gitKnown = chron.some((e) => e.kind === "commit" && Array.isArray(e.files));
   $("#event-barcode").replaceChildren(...chron.map((e, i) => {
     const cat = evCategory(e);
-    const btn = el("button", { type: "button", class: `b ev-${cat}`, style: `--i:${i}`, "aria-expanded": "false",
-      "aria-label": `Change ${i + 1} of ${chron.length}: ${EV_KIND[cat][0]}. ${evText(e, cat)}` });
+    const done = saved[i] ? `, then committed in ${saved[i].commit_hash.slice(0, 7)}` : "";
+    const btn = el("button", { type: "button", class: `b ev-${cat}${saved[i] ? " committed" : ""}`, style: `--i:${i}`,
+      "aria-expanded": "false",
+      "aria-label": `Change ${i + 1} of ${chron.length}: ${EV_KIND[cat][0]}${done}. ${evText(e, cat)}` });
     btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const same = evPop?.btn === btn;
       closeEvPop();
-      if (!same) openEvPop(btn, e, i, chron.length);
+      if (!same) openEvPop(btn, e, i, chron.length, saved[i], gitKnown);
     });
     return btn;
   }));
@@ -588,6 +611,7 @@ function renderEventStrip(events) {
   $("#event-note").replaceChildren(...(events.length
     ? [el("span", {}, `// last ${plural(events.length, "recorded change")} · click a bar`),
        ...keys.map((k) => el("span", {}, el("span", { class: `sw ev-${k}` }), EV_KIND[k][1])),
+       ...(saved.some(Boolean) ? [el("span", {}, el("span", { class: "sw ev-edited committed" }), "edited, then committed")] : []),
        el("span", {}, "oldest → newest")]
     : [el("span", {}, "// no changes recorded yet: run memos watch")]));
 }

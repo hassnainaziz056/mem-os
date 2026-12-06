@@ -557,6 +557,10 @@ button.danger:hover:enabled { background: var(--error); color: var(--on-accent);
 .barcode .b.ev-created, .sw.ev-created { background: var(--ev-created); }
 .barcode .b.ev-deleted, .sw.ev-deleted { background: var(--ev-deleted); }
 .barcode .b.ev-branch, .sw.ev-branch { background: var(--ev-branch); }
+/* a file change that a later commit saved: the same colour, softened */
+.barcode .b.committed, .sw.committed { background: color-mix(in srgb, var(--c-ev) 38%, var(--panel)); }
+.b.ev-edited, .sw.ev-edited { --c-ev: var(--ev-edited); } .b.ev-created, .sw.ev-created { --c-ev: var(--ev-created); }
+.b.ev-deleted, .sw.ev-deleted { --c-ev: var(--ev-deleted); }
 .barcode .b[aria-expanded=true] { outline: 2px solid var(--text); outline-offset: 3px; }
 .ev-legend { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px 18px; }
 .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }

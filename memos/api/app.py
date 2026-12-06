@@ -26,7 +26,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from memos import projects as registry
 from memos import service
 from memos.handoff.builder import build_handoff_report
-from memos.observer.git_watch import online_commits
+from memos.observer.git_watch import commit_files, online_commits
 from memos.security import validation as v
 from memos.storage.db import Store
 
@@ -220,14 +220,21 @@ def create_app(repo: str | Path | None = None) -> FastAPI:
     def events(limit: int = 50, store: Store = Depends(current)):
         """Commit events also get `online`: true when the commit is on the branch's online copy
         (e.g. origin/main, so pushed to GitHub), false when not yet, null when that branch has
-        no online copy (no remote, or never pushed)."""
+        no online copy (no remote, or never pushed).
+
+        They also get `files` (the paths the commit changed) and `committed_at` (when it was made),
+        read from Git, so the dashboard can show which file edits went into a commit. Both are null
+        when Git no longer has the commit."""
         rows = [_row(e) for e in store.recent_events(limit)]
         commits = [r for r in rows if r["kind"] == "commit" and r["commit_hash"]]
         if commits:
             online = online_commits(store.repo, {r["branch"] for r in commits if r["branch"]})
+            details = commit_files(store.repo, [r["commit_hash"] for r in commits])
             for r in commits:
                 pushed = online.get(r["branch"])
                 r["online"] = None if pushed is None else r["commit_hash"] in pushed
+                d = details.get(r["commit_hash"], {})
+                r["files"], r["committed_at"] = d.get("files"), d.get("committed_at")
         return rows
 
     @app.get("/api/handoff")
