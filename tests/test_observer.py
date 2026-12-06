@@ -149,7 +149,10 @@ def test_temp_file_created_and_deleted_is_dropped():
 def test_save_by_rename_of_committed_file_is_modified(git_repo, tmp_path):
     """An editor's atomic save (temp file renamed over a committed file) shows as modified."""
     watcher = ProjectWatcher(tmp_path, debounce=0)
-    watcher.debouncer.add(".gitignore", "added")  # committed in the fixture
+    (tmp_path / ".gitignore").write_text(".memos/\ndist/\n")  # committed in the fixture, now changed
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "new.py").write_text("x = 1\n")
+    watcher.debouncer.add(".gitignore", "added")
     watcher.debouncer.add("src/new.py", "added")
     watcher.step()
     got = {e["path"]: e["detail"] for e in events(watcher.store, "file_change")}
@@ -337,3 +340,67 @@ def test_api_marks_file_changes_uncommitted_or_not(git_repo, tmp_path):
     got = {e["path"]: e.get("uncommitted") for e in rows if e["kind"] == "file_change"}
     assert got == {"same.py": False, "changed.py": True}
     assert all("uncommitted" not in e for e in rows if e["kind"] == "commit")
+
+
+# ---- Windows reports a read as "modified": only real edits are recorded --------------------
+
+def _report(watcher, path: str) -> list:
+    """What watchdog does on Windows for a read, a touch or a save: one "modified" for the path."""
+    watcher.debouncer.add(path, "modified")
+    watcher.step()
+    return [e["path"] for e in events(watcher.store, "file_change")]
+
+
+def test_reading_an_old_file_is_not_an_edit(git_repo, tmp_path):
+    import os
+
+    notes = tmp_path / "notes.md"
+    notes.write_text("old text\n")
+    yesterday = time.time() - 24 * 3600
+    os.utime(notes, (yesterday, yesterday))  # last written yesterday, only read now
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    assert _report(watcher, "notes.md") == []
+
+
+def test_second_report_without_a_new_write_is_not_an_edit(git_repo, tmp_path):
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    (tmp_path / "app.py").write_text("v1\n")
+    assert _report(watcher, "app.py") == ["app.py"]  # a real save
+    assert _report(watcher, "app.py") == ["app.py"]  # then an assistant reads it: same write time
+
+
+def test_saving_the_same_text_again_is_not_an_edit(git_repo, tmp_path):
+    import os
+
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    app = tmp_path / "app.py"
+    app.write_text("v1\n")
+    assert _report(watcher, "app.py") == ["app.py"]
+    app.write_text("v1\n")
+    os.utime(app, (time.time() + 5, time.time() + 5))  # a new write time, the same text
+    assert _report(watcher, "app.py") == ["app.py"]
+    app.write_text("v2\n")
+    os.utime(app, (time.time() + 10, time.time() + 10))
+    assert _report(watcher, "app.py") == ["app.py", "app.py"]  # a real change is recorded
+
+
+def test_rewriting_a_committed_file_unchanged_is_not_an_edit(git_repo, tmp_path):
+    """First sight of a file: compared with the last commit (a tool rewriting AGENTS.md as it was)."""
+    (tmp_path / "AGENTS.md").write_text("rules\n")
+    git_repo.git.add("AGENTS.md")  # the git command line, so line endings follow Git's rules
+    git_repo.git.commit("-m", "add rules")
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    (tmp_path / "AGENTS.md").write_text("rules\n")  # rewritten now, same text
+    assert _report(watcher, "AGENTS.md") == []
+    (tmp_path / "AGENTS.md").write_text("rules\nmore\n")
+    assert _report(watcher, "AGENTS.md") == ["AGENTS.md"]
+
+
+def test_folder_without_git_skips_unchanged_saves_too(tmp_path):
+    import os
+
+    watcher = ProjectWatcher(tmp_path, debounce=0)
+    (tmp_path / "main.py").write_text("print(1)\n")
+    assert _report(watcher, "main.py") == ["main.py"]
+    os.utime(tmp_path / "main.py", (time.time() + 5, time.time() + 5))  # touched, same text
+    assert _report(watcher, "main.py") == ["main.py"]

@@ -1,4 +1,5 @@
 """Main observer loop: watchdog file events + Git polling, written through Store.add_event."""
+import hashlib
 import time
 from pathlib import Path
 
@@ -17,9 +18,14 @@ class ProjectWatcher:
     single-threaded); the watchdog thread just queues paths in the Debouncer.
     """
 
+    # A file first seen with a last-write time older than this was read or touched, not written:
+    # a real save sets the last-write time to "now", and it reaches step() within a few seconds.
+    FRESH_SECONDS = 60
+
     def __init__(self, repo_path: str | Path, debounce: float = 1.0):
         self.store = Store(repo_path)
         self.debouncer = Debouncer(debounce)
+        self._seen: dict[str, tuple[int, str | None]] = {}  # path -> (last-write time ns, fingerprint)
         try:
             self.git = GitTracker(self.store)
         except (InvalidGitRepositoryError, NoSuchPathError):
@@ -40,10 +46,64 @@ class ProjectWatcher:
         changes = self.debouncer.due()
         skip = self._git_ignored([path for path, _ in changes])
         branch = self.git.branch if self.git else None
-        ids = [self.store.add_event("file_change", path=path, branch=branch,
-                                    detail=self._real_action(path, action))
-               for path, action in changes if path not in skip]
+        ids = []
+        for path, action in changes:
+            if path in skip:
+                continue
+            action = self._real_action(path, action)
+            if not self._content_changed(path, action):
+                continue  # read, touched or saved with the same text: not an edit
+            ids.append(self.store.add_event("file_change", path=path, branch=branch, detail=action))
         return ids + (self.git.poll() if self.git else [])
+
+    def _content_changed(self, path: str, action: str) -> bool:
+        """Whether a "modified" from the system is a real edit. Windows reports a read (last-access
+        time), an attribute or a permission change as "modified" too, and editors and assistants
+        sometimes rewrite a file with the same text. Those change nothing, so they are dropped:
+
+        1. the last-write time did not move since this file was last seen, or the file is first seen
+           with an old last-write time: it was read or touched, not written (cheap: no file read);
+        2. otherwise the contents are compared with what was seen last, or the first time with the
+           last commit's copy: the same text is not an edit.
+
+        Created and deleted files always count; they also reset what is remembered for the path."""
+        full = self.store.repo / path
+        try:
+            mtime = full.stat().st_mtime_ns
+        except OSError:  # gone already (deleted, or a temp file): nothing to compare
+            self._seen.pop(path, None)
+            return True
+        if action != "modified":
+            self._seen[path] = (mtime, self._fingerprint(path))
+            return True
+        seen = self._seen.get(path)
+        if seen is not None and seen[0] == mtime:
+            return False
+        if seen is None and time.time() - mtime / 1e9 > self.FRESH_SECONDS:
+            return False
+        new = self._fingerprint(path)
+        old = seen[1] if seen is not None else self._committed_fingerprint(path)
+        self._seen[path] = (mtime, new)
+        return new is None or new != old
+
+    def _fingerprint(self, path: str) -> str | None:
+        """The file's Git blob id, after Git's own line-ending rules, so it can be compared with the
+        last commit; a plain SHA-1 of the bytes outside Git. None when the file cannot be read."""
+        try:
+            if self.git:
+                return self.git.repo.git.hash_object(path)
+            return hashlib.sha1((self.store.repo / path).read_bytes()).hexdigest()
+        except Exception:  # noqa: BLE001 - unreadable or locked: treat it as changed
+            return None
+
+    def _committed_fingerprint(self, path: str) -> str | None:
+        """The blob id of the path in the last commit, or None (not tracked, no Git, no commits)."""
+        if not self.git:
+            return None
+        try:
+            return self.git.repo.head.commit.tree[path].hexsha
+        except Exception:  # noqa: BLE001 - not in the last commit, or no commits yet
+            return None
 
     def _real_action(self, path: str, action: str) -> str:
         """Editors often save by writing a temp file and renaming it over the original, which
