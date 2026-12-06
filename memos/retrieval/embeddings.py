@@ -9,13 +9,21 @@ _model = None
 
 
 def get_model():
-    """Load the embedding model once, only when needed."""
+    """Load the embedding model once, only when needed.
+
+    The local cache is tried first (local_files_only), so a machine that already has the model
+    makes no network request at all: MEM-OS stays offline and quiet. Only when the model is not
+    cached yet is it downloaded, once, from the Hugging Face Hub.
+    """
     global _model
 
     if _model is None:
         from sentence_transformers import SentenceTransformer
 
-        _model = SentenceTransformer(MODEL_NAME)
+        try:
+            _model = SentenceTransformer(MODEL_NAME, local_files_only=True)
+        except OSError:  # not in the local cache yet: download it this one time
+            _model = SentenceTransformer(MODEL_NAME)
 
     return _model
 

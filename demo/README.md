@@ -23,7 +23,12 @@ Open http://127.0.0.1:5173 in a browser. Also open `C:\eval-runs\s4-memos-chat.m
 **backup** in case the live run is slow or fails (that is the same task done by Antigravity in the
 evaluation).
 
-To demo again: stop the API (Ctrl+C), run `reset_demo.py`, start the API again.
+To demo again: stop the API (Ctrl+C), run `reset_demo.py`, start the API again. The reset fails
+with "being used by another process" while any `memos api` still has the demo folder open.
+
+The project picker in the dashboard header lists every registered project. Before presenting,
+remove the ones the audience should not see on the **Projects** tab (*Remove*, with *Undo*; their
+memory is kept).
 
 ## The demo
 
@@ -32,15 +37,17 @@ To demo again: stop the API (Ctrl+C), run `reset_demo.py`, start the API again.
 > failed attempts, unfinished tasks, which facts are outdated. The next assistant repeats mistakes."
 
 ### 2. What session 1 left behind: the dashboard (1 min)
-- **Overview tab:** the 4-step "How it works" strip, then the counts (1 open task, 1 decision,
-  1 failed attempt, 1 rule) and the latest activity. Click a count to jump to those notes.
-- **What it remembers tab:** the rule *Models must not depend on the auth layer*, the failed
-  attempt *circular import*, the open task and the status note. Point at **Saved by Claude Code**
-  and the **Confirmed / Probably right** badge.
-- Set **Show** to *Everything, including old notes*: the old decision and the first failed attempt
-  are crossed out with *Replaced* and "replaced by a newer note (#…)".
+- **Overview tab:** the welcome cards *Do this next* (the open task), *Don't try this again* (the
+  circular import) and *Last change*; then **What the next assistant will read**: 5 current
+  memories, "+ 3 older memories were replaced", and the brief-size meter (about 400 of 1,500
+  tokens). Scroll for the memory matrix, the memory map and "How it works".
+- **Memory tab:** the rule *Models must not depend on the auth layer*, the failed attempt
+  *circular import*, the open task and the status note. Point at **Saved by Claude Code** and the
+  **Confirmed / Probably right** badge.
+- Set **Show** to *Everything, including old ones*: all 8 memories, including the 3 that were
+  replaced.
   > "Outdated facts are kept as history but never handed to the next assistant."
-- **What changed tab:** the diary kept by the Git/file observer, grouped by day: file edits and
+- **Timeline tab:** the diary kept by the Git/file observer, grouped by day: file edits and
   the *Revert* commit.
 
 ### 3. The handoff brief (1 min)
@@ -64,7 +71,7 @@ Each step is printed as it happens. Point out:
 - It does **not** import `get_current_user` into the models (the failed attempt), and passes the owner
   from the route instead (the rule).
 - At the end it saves memories back (`MEM-OS save_memory`, `update_task`). Refresh the dashboard:
-  new rows with **Source = claude-code (new session)**.
+  new memories **Saved by Claude Code (new session)**.
 - `python demo/live_handoff.py antigravity` runs the same step with Antigravity, if its quota allows.
 If it is slow or fails, show the backup `C:\eval-runs\s4-memos-chat.md`.
 
@@ -74,7 +81,7 @@ python demo/secret_and_review.py
 ```
 - It sends a generated fake API key and a password. **Stored** shows `[REDACTED:openai_key]` and
   `DB_PASSWORD=[REDACTED]`. > "Secrets never reach the database."
-- Dashboard, **Needs your check** tab: the uncertain note is waiting. Click **Yes, this is right**,
+- Dashboard, **Check** tab: the uncertain note is waiting. Click **Yes, this is right**,
   and it becomes *Confirmed*.
 
 ### 6. Results (1 min, slide)
