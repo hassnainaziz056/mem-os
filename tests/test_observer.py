@@ -4,7 +4,7 @@ import pytest
 from git import Repo
 
 from memos.observer.files import Debouncer, is_ignored
-from memos.observer.git_watch import GitTracker, commit_files
+from memos.observer.git_watch import GitTracker, commit_files, uncommitted_files
 from memos.observer.watcher import ProjectWatcher
 from memos.storage.db import Store
 
@@ -299,3 +299,41 @@ def test_api_gives_each_commit_its_files_and_time(git_repo, tmp_path):
     assert by["add a"]["committed_at"]
     assert by["history rewritten"]["files"] is None and by["history rewritten"]["committed_at"] is None
     assert "files" not in by["modified"]  # only commits get them
+
+
+def test_uncommitted_files_lists_what_git_status_lists(git_repo, tmp_path):
+    commit_file(git_repo, "kept.py", "add kept")
+    commit_file(git_repo, "moved.py", "add moved")
+    assert uncommitted_files(tmp_path) == set()  # clean: nothing to commit
+
+    (tmp_path / "kept.py").write_text((tmp_path / "kept.py").read_text())  # saved, same text
+    (tmp_path / ".gitignore").write_text(".memos/\nbuild/\n")  # changed
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "new.py").write_text("x\n")  # new, untracked
+    (tmp_path / "build").mkdir()
+    (tmp_path / "build" / "out.js").write_text("x\n")  # ignored by Git
+    git_repo.index.move(["moved.py", "renamed.py"])  # staged rename: both names
+    assert uncommitted_files(tmp_path) == {".gitignore", "src/new.py", "moved.py", "renamed.py"}
+
+
+def test_uncommitted_files_outside_git_is_none(tmp_path):
+    assert uncommitted_files(tmp_path) is None
+
+
+def test_api_marks_file_changes_uncommitted_or_not(git_repo, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from memos.api.app import create_app
+
+    store = Store(tmp_path)
+    commit_file(git_repo, "same.py", "add same")
+    commit_file(git_repo, "changed.py", "add changed")
+    (tmp_path / "changed.py").write_text("edited\n")
+    store.add_event("file_change", path="same.py", detail="modified")  # saved, nothing changed
+    store.add_event("file_change", path="changed.py", detail="modified")
+    store.add_event("commit", branch="main", commit_hash=git_repo.head.commit.hexsha, detail="add changed")
+
+    rows = TestClient(create_app(tmp_path), base_url="http://127.0.0.1").get("/api/events").json()
+    got = {e["path"]: e.get("uncommitted") for e in rows if e["kind"] == "file_change"}
+    assert got == {"same.py": False, "changed.py": True}
+    assert all("uncommitted" not in e for e in rows if e["kind"] == "commit")

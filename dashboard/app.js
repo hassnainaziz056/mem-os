@@ -521,8 +521,9 @@ const EV_KIND = {
 const FILE_CATS = ["edited", "created", "deleted"];
 
 // For each file change, the first later commit that saved that file (by the commit's own time,
-// read from Git), or null. Saves after the last commit, files left out of a commit and files Git
-// ignores keep null. A save that was undone before committing also keeps null: Git saw no change.
+// read from Git), or null: saves after the last commit, files left out of a commit, and saves
+// that changed nothing (so there was nothing to commit). The last two are told apart by
+// `uncommitted`, which says whether git status lists the file right now.
 function committedIn(chron) {
   const commits = chron.filter((e) => e.kind === "commit" && Array.isArray(e.files))
     .map((e) => ({ e, t: Date.parse(e.committed_at || e.created_at), files: new Set(e.files) }))
@@ -572,8 +573,12 @@ function openEvPop(btn, e, i, n, saved, gitKnown) {
   if (cat === "pushed") lines.push(el("div", { class: "ev-gh yes" }, "Your commits up to this point are now on GitHub."));
   if (FILE_CATS.includes(cat) && saved) lines.push(el("div", { class: "ev-gh yes" },
     `✓ Then committed: saved in commit ${saved.commit_hash.slice(0, 7)} “${saved.detail || "(no message)"}”.`));
-  if (FILE_CATS.includes(cat) && !saved && gitKnown) lines.push(el("div", { class: "ev-gh no" },
-    "Not in a commit yet. If git status says nothing to commit, this save left the file as it was, or Git ignores the file."));
+  else if (FILE_CATS.includes(cat) && e.uncommitted === false) lines.push(el("div", { class: "ev-gh yes" },
+    "✓ Nothing to commit: the file is the same as in your last commit (this save changed nothing, or the change was undone)."));
+  else if (FILE_CATS.includes(cat) && e.uncommitted === true) lines.push(el("div", { class: "ev-gh no" },
+    "Not committed yet: git status lists this file. Commit it to save the change."));
+  else if (FILE_CATS.includes(cat) && gitKnown) lines.push(el("div", { class: "ev-gh no" },
+    "Not in a commit yet."));
   const node = el("div", { class: "ev-pop", role: "status" }, lines);
   strip.append(node);
   const sr = strip.getBoundingClientRect(), br = btn.getBoundingClientRect(), pw = node.offsetWidth;
@@ -593,8 +598,10 @@ function renderEventStrip(events) {
   const gitKnown = chron.some((e) => e.kind === "commit" && Array.isArray(e.files));
   $("#event-barcode").replaceChildren(...chron.map((e, i) => {
     const cat = evCategory(e);
-    const done = saved[i] ? `, then committed in ${saved[i].commit_hash.slice(0, 7)}` : "";
-    const btn = el("button", { type: "button", class: `b ev-${cat}${saved[i] ? " committed" : ""}`, style: `--i:${i}`,
+    const settled = saved[i] || (FILE_CATS.includes(cat) && e.uncommitted === false);
+    const done = saved[i] ? `, then committed in ${saved[i].commit_hash.slice(0, 7)}`
+      : settled ? ", nothing to commit" : FILE_CATS.includes(cat) && e.uncommitted ? ", not committed yet" : "";
+    const btn = el("button", { type: "button", class: `b ev-${cat}${settled ? " committed" : ""}`, style: `--i:${i}`,
       "aria-expanded": "false",
       "aria-label": `Change ${i + 1} of ${chron.length}: ${EV_KIND[cat][0]}${done}. ${evText(e, cat)}` });
     btn.addEventListener("click", (ev) => {
@@ -607,11 +614,14 @@ function renderEventStrip(events) {
   }));
   $("#event-barcode").setAttribute("aria-label", `${plural(events.length, "recorded change")}, oldest first. Click a bar for details.`);
   const always = ["saved", "pushed", "edited", "created"];
+  const statusKnown = chron.some((e) => typeof e.uncommitted === "boolean");
   const keys = [...always, ...["deleted", "branch"].filter((k) => seen.has(k))];
   $("#event-note").replaceChildren(...(events.length
     ? [el("span", {}, `// last ${plural(events.length, "recorded change")} · click a bar`),
-       ...keys.map((k) => el("span", {}, el("span", { class: `sw ev-${k}` }), EV_KIND[k][1])),
-       ...(saved.some(Boolean) ? [el("span", {}, el("span", { class: "sw ev-edited committed" }), "edited, then committed")] : []),
+       ...keys.map((k) => el("span", {}, el("span", { class: `sw ev-${k}` }),
+         k === "edited" && statusKnown ? "edited, not committed yet" : EV_KIND[k][1])),
+       ...(chron.some((e, i) => saved[i] || e.uncommitted === false)
+         ? [el("span", {}, el("span", { class: "sw ev-edited committed" }), "edited, already committed")] : []),
        el("span", {}, "oldest → newest")]
     : [el("span", {}, "// no changes recorded yet: run memos watch")]));
 }

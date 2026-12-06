@@ -26,7 +26,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from memos import projects as registry
 from memos import service
 from memos.handoff.builder import build_handoff_report
-from memos.observer.git_watch import commit_files, online_commits
+from memos.observer.git_watch import commit_files, online_commits, uncommitted_files
 from memos.security import validation as v
 from memos.storage.db import Store
 
@@ -224,8 +224,16 @@ def create_app(repo: str | Path | None = None) -> FastAPI:
 
         They also get `files` (the paths the commit changed) and `committed_at` (when it was made),
         read from Git, so the dashboard can show which file edits went into a commit. Both are null
-        when Git no longer has the commit."""
+        when Git no longer has the commit.
+
+        File changes get `uncommitted`: true when `git status` lists that file right now (changes not
+        committed yet), false when it does not, null when the project is not a Git repo."""
         rows = [_row(e) for e in store.recent_events(limit)]
+        files = [r for r in rows if r["kind"] == "file_change" and r["path"]]
+        if files:
+            pending = uncommitted_files(store.repo)
+            for r in files:
+                r["uncommitted"] = None if pending is None else r["path"] in pending
         commits = [r for r in rows if r["kind"] == "commit" and r["commit_hash"]]
         if commits:
             online = online_commits(store.repo, {r["branch"] for r in commits if r["branch"]})

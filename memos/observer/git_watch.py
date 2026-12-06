@@ -105,6 +105,33 @@ def commit_files(repo_path, shas, batch: int = 200) -> dict[str, dict]:
     return out
 
 
+def uncommitted_files(repo_path) -> set[str] | None:
+    """Paths `git status` lists right now: changed, staged, deleted or new (untracked) files,
+    relative to the repo with forward slashes. Empty when there is nothing to commit; None when
+    the folder is not a Git repo. Read-only."""
+    try:
+        repo = Repo(repo_path)
+    except Exception:  # not a Git repo (InvalidGitRepositoryError, NoSuchPathError)
+        return None
+    with repo:
+        try:
+            text = repo.git.status("--porcelain=v1", "-z", "--untracked-files=all")
+        except GitCommandError:
+            return None
+    out, parts = set(), text.split("\0")
+    i = 0
+    while i < len(parts):
+        entry = parts[i]
+        if len(entry) > 3:
+            out.add(entry[3:])
+            if entry[0] in "RC":  # a rename or copy: the next entry is the old name
+                i += 1
+                if i < len(parts) and parts[i]:
+                    out.add(parts[i])
+        i += 1
+    return out
+
+
 def _head_sha(repo: Repo) -> str | None:
     try:
         return repo.head.commit.hexsha
